@@ -106,6 +106,16 @@ def main():
         p['number'] = code
         p['bldg'] = to_bldg(code)
 
+    # Promote properties.id to a top-level feature id so MapLibre setFeatureState
+    # (used for hover highlighting) can match features by id.
+    for f in data['features']:
+        pid = f['properties'].get('id')
+        if pid is not None:
+            try:
+                f['id'] = int(pid)
+            except (TypeError, ValueError):
+                pass
+
     json.dump(data, open(OUT, 'w'))
     with_num = stats['embedded'] + stats['fuzzy']
     print(f"buildings: {stats['buildings']}")
