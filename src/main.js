@@ -216,7 +216,18 @@ function eventCard(e) {
 const distFromMe = p => (S.me && S.onCampus ? haversine(S.me, p.center) : null);
 const walkLabel = m => `${walkMinutes(m)} min walk`;
 
+const GROUNDS = {
+  lawn: { label: 'Lawn', icon: '🌳' },
+  field: { label: 'Sports field', icon: '⚽' },
+  stadium: { label: 'Stadium', icon: '🏟' },
+  court: { label: 'Court', icon: '🎾' },
+  track: { label: 'Running track', icon: '🏃' },
+  water: { label: 'Water', icon: '💧' },
+  pool: { label: 'Pool', icon: '🏊' }
+};
+
 function placeSub(p) {
+  if (p.kind === 'ground') return [GROUNDS[p.ground]?.label, p.sport].filter(Boolean).join(' · ');
   if (p.kind === 'building') return p.bldg ? `Building ${p.number.replace(/^0+/, '').replace(/-0$/, '')}` : 'Building';
   const cat = CATEGORIES[p.cat];
   const bits = [p.unnamed ? null : cat.one, p.host ? `in ${p.host.name}` : null].filter(Boolean);
@@ -225,10 +236,10 @@ function placeSub(p) {
 
 function row(p, extra = '') {
   const d = distFromMe(p);
-  const icon = p.kind === 'poi' ? CATEGORIES[p.cat].icon : (p.bldg || '⌂');
-  const color = p.kind === 'poi' ? CATEGORIES[p.cat].color : 'var(--accent)';
+  const icon = p.kind === 'poi' ? CATEGORIES[p.cat].icon : p.kind === 'ground' ? GROUNDS[p.ground]?.icon || '🌳' : (p.bldg || '⌂');
+  const color = p.kind === 'poi' ? CATEGORIES[p.cat].color : p.kind === 'ground' ? (['water', 'pool'].includes(p.ground) ? '#1c7ed6' : ['court', 'track'].includes(p.ground) ? '#a07b4a' : '#2b8a3e') : 'var(--accent)';
   return `<button class="row" data-act="place" data-id="${esc(p.id)}">
-    <span class="badge ${p.kind}" style="--c:${color}">${esc(icon)}</span>
+    <span class="badge ${p.kind === 'ground' ? 'poi' : p.kind}" style="--c:${color}">${esc(icon)}</span>
     <span class="row-main"><b>${esc(p.name)}</b><small>${esc(extra || placeSub(p))}</small></span>
     ${d != null ? `<span class="row-meta">${walkMinutes(d)} min</span>` : ''}
   </button>`;
@@ -286,7 +297,7 @@ const VIEWS = {
   },
 
   search() {
-    const results = S.query ? campus.search(S.query) : campus.places.slice().sort((a, b) => a.name.localeCompare(b.name));
+    const results = S.query ? campus.search(S.query) : campus.places.filter(p => p.kind === 'building').sort((a, b) => a.name.localeCompare(b.name));
     return {
       title: S.pick ? (S.stops.length === 1 ? 'Where are you starting?' : 'Add a stop') : S.query ? `${results.length} result${results.length === 1 ? '' : 's'}` : 'All buildings',
       close: true,

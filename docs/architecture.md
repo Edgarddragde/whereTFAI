@@ -62,7 +62,9 @@ All text that comes from data goes through `esc()` before it is put into HTML.
 - Buildings: `{ id: 'b<osm id>', kind: 'building', name, bldg, number, center, ring, featureIds, entrances }`. Polygons that share a name and number are merged into one place
 - Points of interest: `{ id: 'p<osm id>', kind: 'poi', cat, name, center, tags, host }`. `host` is the building the point sits inside, if any
 
-Lookups: `byId`, `byBldg` (building number, preferring the main structure such as `052-0` over annexes), `byFeature` (map polygon to place).
+- Grounds: `{ id: 'g<osm id>', kind: 'ground', ground: 'lawn' | 'field' | ..., name, sport, center }`. Only named lawns, fields, courts and water become places; unnamed ones are drawn but not tappable
+
+Lookups: `byId`, `byBldg` (building number, preferring the main structure such as `052-0` over annexes), `byFeature` (map polygon to place), `byGround` (grounds id to place).
 
 ## Floors and rooms
 
@@ -92,7 +94,7 @@ Directions flow:
 
 ## Map
 
-`mapview.js` fetches the basemap style, removes its 3D building layers and appends the campus layers: paths, route line, extruded buildings, labels. If the basemap cannot be fetched the campus data is drawn on a plain background, so the map still works.
+`mapview.js` fetches the basemap style, removes its 3D building layers and appends the campus layers: grounds (lawns, fields, courts, track, water, pools), paths, route line, extruded buildings, labels. Grounds sit under everything else so paths and buildings draw over them. If the basemap cannot be fetched the campus data is drawn on a plain background, so the map still works.
 
 Selection uses MapLibre feature state (`selected`) on the building polygons. Point markers, route stop letters and the user dot are DOM markers so they always sit above the 3D buildings. The route line is drawn beneath buildings on purpose so it reads as going around them.
 

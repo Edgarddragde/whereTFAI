@@ -13,10 +13,11 @@ export async function loadCampus(id) {
   const base = `${import.meta.env.BASE_URL}campuses/${id}/`;
   const manifest = await getJSON(`${base}campus.json`);
   const files = manifest.files;
-  const [geo, poiList, eventFile] = await Promise.all([
+  const [geo, poiList, eventFile, grounds] = await Promise.all([
     getJSON(base + files.map),
     files.pois ? getJSON(base + files.pois).catch(() => []) : [],
-    files.events ? getJSON(base + files.events).catch(() => null) : null
+    files.events ? getJSON(base + files.events).catch(() => null) : null,
+    files.grounds ? getJSON(base + files.grounds).catch(() => null) : null
   ]);
 
   const paths = [], entrances = new Map(), buildingFeatures = [];
@@ -62,6 +63,19 @@ export async function loadCampus(id) {
     byFeature.set(p.id, place);
   }
 
+  const groundsData = grounds || { type: 'FeatureCollection', features: [] };
+  const byGround = new Map();
+  for (const f of groundsData.features) {
+    const p = f.properties;
+    const name = (p.name || '').replace(/^\d{1,3}[A-Z]?\s*-\s*/, '').trim();
+    if (!name || f.geometry.type.includes('Line')) continue;
+    const ring = f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0];
+    const place = { id: `g${p.id}`, kind: 'ground', ground: p.kind, sport: p.sport || '', name, center: centroid(ring), groundId: p.id, search: norm(`${name} ${p.kind} ${p.sport || ''}`) };
+    places.push(place);
+    byId.set(place.id, place);
+    byGround.set(p.id, place);
+  }
+
   const byBldg = new Map();
   for (const pl of places) {
     if (!pl.bldg) continue;
@@ -77,7 +91,7 @@ export async function loadCampus(id) {
     const cat = CATEGORIES[p.cat];
     if (!cat) continue;
     const center = [p.lon, p.lat];
-    const host = places.find(b => pointInRing(center, b.ring));
+    const host = places.find(b => b.ring && pointInRing(center, b.ring));
     const place = {
       id: `p${p.id}`, kind: 'poi', cat: p.cat, name: p.name || cat.one, unnamed: !p.name,
       center, tags: p.tags || {}, host, search: norm(`${p.name} ${cat.label} ${p.tags?.operator || ''}`)
@@ -238,7 +252,7 @@ export async function loadCampus(id) {
   return {
     loadRooms, facility, floorOf, roomPoint, indoor,
     fileUrls: Object.values(files).map(f => new URL(base + f, location.href).href),
-    id, manifest, geo, graph, places, pois, events, eventsDate: eventFile?.date || null,
+    id, manifest, geo, graph, grounds: groundsData, byGround, places, pois, events, eventsDate: eventFile?.date || null,
     byId, byFeature, byBldg, findByName, findByLocation, target, search,
     sampleScheduleUrl: files.sampleSchedule ? base + files.sampleSchedule : null,
     poisIn: place => pois.filter(p => p.host === place),

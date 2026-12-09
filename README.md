@@ -6,6 +6,7 @@ What it does:
 
 - 3D buildings you can tap, with search by name or building number
 - Walking directions between any places, from your location when you are on campus
+- Lawns, sports fields, courts, the running track, water and pools drawn on the map; named ones (Dexter Lawn, Mustang Memorial Field) are searchable
 - Parking, bike racks, bus stops and ATMs
 - Floors and room numbers for 139 buildings, with a link to the official floor plan
 - Room layouts drawn inside 70 buildings, floor by floor
@@ -62,7 +63,8 @@ Offline support is only active in the production build, so use `pnpm preview` to
 | Add a button behaviour | `ACTIONS` in `src/main.js` |
 | Add a category chip | `src/categories.js` and `scripts/fetch_pois.py` |
 | Refresh floor and room data | `python3 scripts/fetch_rooms.py`, then `python3 scripts/align_rooms.py`, then `python3 scripts/room_status.py` |
-| Change map colours or layers | `src/mapview.js` |
+| Change map colours or layers | `src/mapview.js` (`PALETTE`) |
+| Refresh lawns, fields, courts and water | `python3 scripts/fetch_grounds.py` |
 | Fix a wrong building name or number | `OVERRIDES` in `scripts/build_pack.py`, then rebuild the pack |
 | Make an event location match a building | `aliases` in `public/campuses/calpoly/campus.json` |
 | Refresh events | `python3 scripts/fetch_events.py` |

@@ -10,6 +10,7 @@ Each university is a folder under `public/campuses/<id>/`. The app loads whichev
 | `map.geojson` | yes | Buildings, walking paths, entrances |
 | `pois.json` | no | Parking, bike racks, bus stops, ATMs |
 | `rooms.json` | no | Floors and rooms per building |
+| `grounds.geojson` | no | Lawns, fields, courts, track, water, pools |
 | `indoor/<code>.json` | no | Wall lines for each floor of one building |
 | `events.json` | no | The day's events |
 | `sample_schedule.ics` | no | Demo schedule for the "Try a sample" button |
@@ -58,6 +59,32 @@ Buildings without a name are drawn but cannot be selected or searched.
 ```
 
 `cat` must be a key in `src/categories.js`. The categories are `parking`, `bike`, `transit` and `atm`. Food, coffee, restrooms, water, libraries and sights were removed on purpose; to add a category, add it to `CATEGORIES` in both `scripts/fetch_pois.py` and `src/categories.js` and re-run the script.
+
+### grounds.geojson
+
+Polygons (and, rarely, lines for a track drawn as a line), largest first so small courts draw over the lawns around them.
+
+| Property | Meaning |
+| --- | --- |
+| `id` | OpenStreetMap id with a type letter (`w123`, `r456`) |
+| `kind` | `lawn`, `field`, `stadium`, `court`, `track`, `water` or `pool` |
+| `name` | Name if mapped, else empty. Named ones become searchable, tappable places |
+| `sport` | For fields and courts, from OpenStreetMap (`tennis`, `american football, soccer`) |
+| `area` | Square metres |
+
+How OpenStreetMap tags map to kinds (`classify` in `scripts/fetch_grounds.py`):
+
+| Kind | Tags | Colour |
+| --- | --- | --- |
+| `lawn` | parks, gardens, commons, playgrounds, grass, meadow, grassland | green |
+| `field` | `leisure=pitch` with a grass sport or no sport | darker green |
+| `stadium` | `leisure=stadium` (the whole stadium, stands included) | light neutral, so the pitch inside stands out |
+| `court` | `leisure=pitch` for basketball, tennis, volleyball, handball, rodeo and similar, or a hard surface | beige |
+| `track` | `leisure=track` | brown |
+| `water` | `natural=water` | blue |
+| `pool` | `leisure=swimming_pool` | brighter blue |
+
+Farmland, orchards, woods and scrub are left out on purpose. Colours are in `PALETTE` in `src/mapview.js`, one set for light mode and one for dark.
 
 ### rooms.json
 
@@ -160,10 +187,11 @@ Run these from the repository root:
 
 | Script | Does |
 | --- | --- |
-| `scripts/build_pack.py [campus] [source.geojson]` | Builds `map.geojson` from `data/raw/campus.enriched.geojson`: trims precision, cleans names, applies `OVERRIDES`, prints the bounds |
+| `scripts/build_pack.py [campus] [source.geojson]` | Builds `map.geojson` from `data/raw/campus.enriched.geojson`: trims precision, cleans names, applies `OVERRIDES`, drops off-campus buildings, prints the bounds |
 | `scripts/fetch_pois.py [campus]` | Downloads points of interest inside the manifest bounds from OpenStreetMap and writes `pois.json` |
 | `scripts/fetch_events.py` | Downloads today's Cal Poly events and writes `events.json`. Leaves the file alone if the download fails |
 | `scripts/align_rooms.py` | Places the floor plans on the map: adds `t`, `fit`, `unsure` to `rooms.json` and writes `indoor/*.json`. Run after `fetch_rooms.py` (which resets placements). Needs `pip install pymupdf numpy scipy`. Takes a few minutes. Pass building codes to redo only some; `--debug DIR` writes an overlay image per floor for checking |
+| `scripts/fetch_grounds.py [campus]` | Downloads lawns, fields, courts, the track, water and pools inside the manifest bounds from OpenStreetMap, keeps those that reach inside the campus boundary, and writes `grounds.geojson` |
 | `scripts/room_status.py` | Writes `docs/room-status.md`: every building's room data status and how each event in the current events file is placed. Run after `align_rooms.py` |
 | `scripts/fetch_rooms.py` | Downloads the official floor plan PDFs and facility spreadsheet, reads floors and rooms out of them, writes `rooms.json`. Needs `pip install pymupdf xlrd`. Downloads are cached in `data/raw/floorplans/` (about 60 MB, git-ignored). `--offline` re-runs from the cache |
 
@@ -209,9 +237,19 @@ What can go wrong and what to do:
 - **Turned around**: rectangular and square buildings fit both ways. The script picks the turn most plans use and sets `unsure`. There is no manual override yet; adding one would mean a small table of code to rotation in the script
 - **Rooms outside the building**: some pages hold several drawings (a floor and its mezzanine side by side). Only the drawing that matched is kept; the app drops room labels that fall outside the walls
 
+## Campus boundary
+
+`data/raw/campus_boundary.json` is the university's outline from OpenStreetMap (way 290467779, `amenity=university`). It keeps neighbouring houses, apartments and city parks (Throop Park) off the map:
+
+- `build_pack.py` drops a building with no corner inside the boundary, unless it has a building number and sits within 150 m of the boundary (edge-of-campus facilities). It also drops paths that lie entirely outside, and anything listed by OSM id in `EXCLUDE` (mislabelled or stray shapes the rule misses, such as a second "Administration" 300 m off campus)
+- `fetch_grounds.py` drops a lawn, field, court or pool when no part of it is inside the boundary
+
+For another campus, save its outline as `data/raw/<campus>_boundary.json` (a GeoJSON Polygon). Without one, nothing is filtered.
+
 ## Fixing data
 
-- **Wrong building number or missing number**: add the cleaned name and official code to `OVERRIDES` in `scripts/build_pack.py`, then run it
+- **Wrong building number or missing number**: add the cleaned name and official code to `OVERRIDES` in `scripts/build_pack.py`, then run it. Use `""` to clear a wrong number. A wrong number also breaks floor plan placement for the real building, so re-run `align_rooms.py` for that code afterwards
+- **A stray shape off campus**: add its OSM id to `EXCLUDE` in `scripts/build_pack.py`
 - **Event or class not matching a building**: add an entry to `aliases` in `campus.json`
 - **Missing entrance, path or bike rack**: the source is OpenStreetMap. Add it there, then re-run the fetch scripts
 - **Building shows no floors**: it has no `number`, or the wrong one. Add it to `OVERRIDES` in `scripts/build_pack.py`. The official codes are in the first column of `rooms.json`

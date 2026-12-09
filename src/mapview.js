@@ -9,8 +9,10 @@ const BASEMAPS = {
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 
 const PALETTE = {
-  light: { bg: '#eef0ec', named: '#d8cfbf', other: '#e7e3da', path: '#b9b3a6', label: '#3b3a36', halo: '#ffffff', route: '#1a73e8', routeCase: '#ffffff', floor: '#fbfaf7', wall: '#4a4741' },
-  dark:  { bg: '#14171c', named: '#465368', other: '#2c3441', path: '#566070', label: '#e6e9ee', halo: '#12151a', route: '#5aa2ff', routeCase: '#0d1117', floor: '#222834', wall: '#c9d1dc' }
+  light: { bg: '#eef0ec', named: '#d8cfbf', other: '#e7e3da', path: '#b9b3a6', label: '#3b3a36', halo: '#ffffff', route: '#1a73e8', routeCase: '#ffffff', floor: '#fbfaf7', wall: '#4a4741',
+    lawn: '#b7dca0', field: '#9fd18a', court: '#e6d3ad', stadium: '#e4ded2', track: '#d4aa80', water: '#a6d0f2', pool: '#7fc2f0', groundEdge: '#ffffff' },
+  dark:  { bg: '#14171c', named: '#465368', other: '#2c3441', path: '#566070', label: '#e6e9ee', halo: '#12151a', route: '#5aa2ff', routeCase: '#0d1117', floor: '#222834', wall: '#c9d1dc',
+    lawn: '#2e5732', field: '#336a3a', court: '#6e5d43', stadium: '#3a3832', track: '#7d5e40', water: '#234f75', pool: '#2b6aa0', groundEdge: '#14171c' }
 };
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
@@ -29,7 +31,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
     type: 'FeatureCollection',
     features: campus.places.map(p => ({
       type: 'Feature',
-      properties: { name: p.name, rank: -p.area },
+      properties: { name: p.name, rank: p.kind === 'ground' ? 1 : -p.area },
       geometry: { type: 'Point', coordinates: p.center }
     }))
   };
@@ -51,6 +53,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
       sources: {
         ...base.sources,
         campus: { type: 'geojson', data: campus.geo, promoteId: 'id', attribution: '© OpenStreetMap contributors' },
+        grounds: { type: 'geojson', data: campus.grounds, promoteId: 'id' },
         labels: { type: 'geojson', data: labelData },
         route: { type: 'geojson', data: routeData },
         'indoor-walls': { type: 'geojson', data: indoorState.walls },
@@ -58,6 +61,29 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
       },
       layers: [
         ...base.layers,
+        {
+          id: 'grounds-fill', type: 'fill', source: 'grounds',
+          filter: ['==', ['geometry-type'], 'Polygon'],
+          paint: {
+            'fill-color': ['match', ['get', 'kind'], 'lawn', c.lawn, 'field', c.field, 'stadium', c.stadium, 'court', c.court, 'track', c.track, 'water', c.water, 'pool', c.pool, c.lawn],
+            'fill-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.9]
+          }
+        },
+        {
+          id: 'grounds-edge', type: 'line', source: 'grounds', minzoom: 16,
+          filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['in', ['get', 'kind'], ['literal', ['court', 'pool', 'track']]]],
+          paint: { 'line-color': c.groundEdge, 'line-width': 0.8, 'line-opacity': 0.7 }
+        },
+        {
+          id: 'grounds-selected', type: 'line', source: 'grounds',
+          paint: { 'line-color': accent, 'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 3, 0] }
+        },
+        {
+          id: 'grounds-track-line', type: 'line', source: 'grounds',
+          filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'kind'], 'track']],
+          layout: { 'line-join': 'round' },
+          paint: { 'line-color': c.track, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 15, 2.5, 20, 80] }
+        },
         {
           id: 'campus-paths', type: 'line', source: 'campus', minzoom: 15,
           filter: ['all', ['==', ['get', 'kind'], 'path'], ['!=', ['get', 'highway'], 'service']],
@@ -139,6 +165,10 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
   await new Promise(res => map.once('load', res));
 
   const setState = (place, on) => {
+    if (place?.kind === 'ground' && map.getSource('grounds')) {
+      map.setFeatureState({ source: 'grounds', id: place.groundId }, { selected: on });
+      return;
+    }
     if (place?.kind !== 'building' || !map.getSource('campus')) return;
     for (const id of place.featureIds) map.setFeatureState({ source: 'campus', id }, { selected: on });
   };
@@ -160,7 +190,9 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
 
   map.on('click', ev => {
     const hit = map.queryRenderedFeatures(ev.point, { layers: ['campus-buildings'] })
-      .map(f => campus.byFeature.get(f.id)).find(Boolean);
+      .map(f => campus.byFeature.get(f.id)).find(Boolean)
+      || map.queryRenderedFeatures(ev.point, { layers: ['grounds-fill'] })
+        .map(f => campus.byGround.get(f.properties.id)).find(Boolean);
     if (hit) onSelect(hit); else onDeselect();
   });
 

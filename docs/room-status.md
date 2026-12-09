@@ -10,9 +10,9 @@ Data generated 2026-12-08. Events file dated 2026-12-08.
 | --- | --- | --- |
 | OK | 36 | Every readable floor is drawn inside the building |
 | Partial | 20 | Drawn, but some floors are missing |
-| Check orientation | 23 | Drawn, but the plan may be turned around (rooms on the wrong side) |
+| Check orientation | 24 | Drawn, but the plan may be turned around (rooms on the wrong side) |
 | Check placement | 8 | Drawn, but the match to the footprint was weak |
-| Not placed | 7 | Rooms are listed in the app but cannot be drawn |
+| Not placed | 6 | Rooms are listed in the app but cannot be drawn |
 | Unreadable | 6 | The plan is a scan, no rooms could be read |
 | Not on map | 39 | Room data exists but the map has no building with this code |
 | No plan | 70 | On the map, but there is no floor plan to read |
@@ -48,6 +48,7 @@ A floor is drawn only when it is placed on the map and has at least 30 wall segm
 
 | Code | Building | Floors drawn | Note |
 | --- | --- | --- | --- |
+| `001-0` | Administration | 4 of 5 | Symmetric outline, plan may be turned around; 1 scanned page with no room list |
 | `004-0` | Research Development Center | 2 of 2 | Symmetric outline, plan may be turned around |
 | `008-0` | Bioresource and Agricultural Engineering | 2 of 2 | Symmetric outline, plan may be turned around |
 | `021-0` | Engineering West: Architectural Engineering | 4 of 5 | Symmetric outline, plan may be turned around; 1 floor not drawn |
@@ -89,7 +90,6 @@ A floor is drawn only when it is placed on the map and has at least 30 wall segm
 
 | Code | Building | Floors drawn | Note |
 | --- | --- | --- | --- |
-| `001-0` | Administration / Corporation Administration | 0 of 5 | Plan did not match the map footprint (best overlap 0.53). Usually the footprint has the wrong code |
 | `007-0` | Advanced Technologies Laboratory / Dairy Products Technology Center | 0 of 1 | Plan did not match the map footprint (best overlap 0.42). Usually the footprint has the wrong code |
 | `009-0` | Farm Shop | 0 of 2 | Plan did not match the map footprint (best overlap 0.16). Usually the footprint has the wrong code |
 | `020-0` | Engineering East | 0 of 2 | Plan did not match the map footprint (best overlap 0.18). Usually the footprint has the wrong code |
@@ -235,7 +235,7 @@ A floor is drawn only when it is placed on the map and has at least 30 wall segm
 
 These cannot be linked to room data until they get a code in `OVERRIDES` in `scripts/build_pack.py`.
 
-1901 Marketplace, Announcer's Booth, Bert and Candace Forbes Center for Excellence, Cal Poly Campus Market, Cal Poly Rodeo Office, Classroom, Harriet and Charles Luckman Hall, Hay Bunker, Horse Stalls, Housing Warehouse/Risk Management, Livestock Feedlot Pens, Livestock Pens, Newman Catholic Center, Oceano Dunes Project Hoop House, Reinhold Aerospace, Reservoir #1, Scout Coffee
+1901 Marketplace, Announcer's Booth, Bert and Candace Forbes Center for Excellence, Cal Poly Campus Market, Cal Poly Rodeo Office, Classroom, Corporation Administration, Harriet and Charles Luckman Hall, Hay Bunker, Horse Stalls, Housing Warehouse/Risk Management, Livestock Feedlot Pens, Livestock Pens, Oceano Dunes Project Hoop House, Reinhold Aerospace, Reservoir #1, Scout Coffee
 
 ## Events in the current events file
 
