@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import SheetPanel from '../SheetPanel.vue';
 import { S } from '../../store/state.js';
-import { pickPlace, pickStop, startFromMe, removeStop, reverseRoute, clearRoute } from '../../store/navigation.js';
+import { openStop, pickStop, startFromMe, removeStop, reverseRoute, clearRoute } from '../../store/navigation.js';
 import { locate } from '../../store/location.js';
 import { walkLabel } from '../../store/display.js';
 import { fmtDist } from '../../lib/geo.js';
@@ -13,9 +13,9 @@ const total = computed(() => S.legs.reduce((s, l) => s + (l?.dist || 0), 0));
 const title = computed(() => (one.value ? `To ${S.stops[0].name}` : 'Your route'));
 const sub = computed(() => (one.value ? 'Choose where you are starting from' : `${walkLabel(total.value)} · ${fmtDist(total.value)}`));
 
-const legText = leg => (leg ? `${walkLabel(leg.dist)} · ${fmtDist(leg.dist)}${leg.steps ? ' · stairs' : ''}` : 'No walking path found');
+const legText = leg => (leg?.same ? 'Same building' : leg ? `${walkLabel(leg.dist)} · ${fmtDist(leg.dist)}${leg.steps ? ' · stairs' : ''}` : 'No walking path found');
 const letter = i => String.fromCharCode(65 + i);
-const openStop = p => (p.id === 'me' ? locate() : pickPlace(p));
+const tapStop = p => (p.id === 'me' ? locate() : openStop(p));
 </script>
 
 <template>
@@ -25,7 +25,7 @@ const openStop = p => (p.id === 'me' ? locate() : pickPlace(p));
         <li v-if="i > 0" class="leg">{{ legText(S.legs[i]) }}</li>
         <li class="stop">
           <span class="stop-n" :class="{ me: p.id === 'me' }">{{ p.id === 'me' ? '◎' : letter(i) }}</span>
-          <button class="stop-name" @click="openStop(p)">{{ p.name }}</button>
+          <button class="stop-name" @click="tapStop(p)">{{ p.name }}</button>
           <button class="x" aria-label="Remove stop" @click="removeStop(i)">✕</button>
         </li>
       </template>

@@ -3,7 +3,7 @@ import { S, campus, mv, campusId, ui, setCampus, setMapView } from './state.js';
 import { sheet, measureSheet, setSnap, sheetHeight, halfHeight } from './sheet.js';
 import { toast } from './toast.js';
 import { currentEvents, eventState, shortClock } from './display.js';
-import { openPlace, openEvent, closeOverlay, placeEvents } from './navigation.js';
+import { openPlace, openEvent, closeOverlay, placeEvents, stopCoord } from './navigation.js';
 import { loadSavedSchedule } from './schedule.js';
 import { loadCampus } from '../lib/campus.js';
 import { createMapView } from '../lib/mapview.js';
@@ -37,6 +37,7 @@ async function start(container) {
 
   syncSheet();
   syncMarkers();
+  syncRoute();
   loadSavedSchedule();
   campus.loadRooms().then(placeEvents);
   const linked = campus.byId.get(decodeURIComponent(location.hash.replace(/^#p=/, '')));
@@ -84,6 +85,30 @@ const markers = computed(() => {
   if (S.tab === 'events' && S.view === 'events') return eventMarkers(currentEvents().filter(e => e.place && e.coord));
   return [];
 });
+
+function routeStops() {
+  const groups = new Map();
+  for (const p of S.stops) {
+    if (p.id === 'me') continue;
+    const key = (p.place || p).id;
+    groups.set(key, [...(groups.get(key) || []), p]);
+  }
+  return S.stops.map((p, i) => {
+    if (p.id === 'me') return null;
+    const group = groups.get((p.place || p).id);
+    const n = group.length, k = group.indexOf(p);
+    const a = (k / n) * Math.PI * 2 - Math.PI / 2;
+    const r = n > 1 ? 16 : 0;
+    return { coord: stopCoord(p), label: String.fromCharCode(65 + i), offset: [Math.cos(a) * r, Math.sin(a) * r] };
+  }).filter(Boolean);
+}
+
+function syncRoute() {
+  watch(() => [S.view, S.pick, S.legs, S.stops.length], () => {
+    const show = S.view === 'route' || S.pick;
+    mv.setRoute(show ? S.legs.filter(l => l?.coords.length).map(l => l.coords) : [], show ? routeStops() : []);
+  }, { immediate: true });
+}
 
 function syncMarkers() {
   const key = list => list.map(m => `${m.label}|${m.className || ''}|${m.coord}|${m.offset || ''}`).join(';');
