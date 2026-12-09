@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PACK = ROOT / "public" / "campuses" / "calpoly"
 OUT = ROOT / "docs" / "room-status.md"
-MIN_WALLS = 30   # keep in step with MIN_WALLS in src/main.js
+MIN_WALLS = 30   # keep in step with MIN_WALLS in src/store/state.js
 
 rooms = json.load(open(PACK / "rooms.json"))
 buildings = rooms["buildings"]
