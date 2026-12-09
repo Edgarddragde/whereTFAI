@@ -15,54 +15,7 @@
   <link rel="apple-touch-icon" href="./icon.svg" />
 </head>
 <body>
-  <div id="app">
-    <div id="map" aria-label="Campus map"></div>
-
-    <header id="top">
-      <form id="search-form" role="search" autocomplete="off">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="search" type="search" enterkeyhint="search" placeholder="Search campus" aria-label="Search buildings and places" />
-        <button id="search-clear" type="button" aria-label="Clear search" hidden>✕</button>
-      </form>
-      <div id="chips" role="toolbar" aria-label="Categories"></div>
-    </header>
-
-    <div id="fabs">
-      <button id="terrain" aria-label="Toggle hills">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 19 7-11 4 6 3-4 6 9z"/></svg>
-      </button>
-      <button id="tilt" aria-label="Toggle 3D view">2D</button>
-      <button id="locate" aria-label="Show my location">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>
-      </button>
-    </div>
-
-    <section id="sheet" aria-live="polite">
-      <div class="sheet-head">
-        <span class="grip"></span>
-        <div class="sheet-titles">
-          <h2 id="sheet-title">Loading map…</h2>
-          <p id="sheet-sub" hidden></p>
-        </div>
-        <button id="sheet-close" aria-label="Close" hidden>✕</button>
-      </div>
-      <div id="sheet-body"></div>
-    </section>
-
-    <nav id="tabs" aria-label="Sections">
-      <button data-tab="explore" class="on">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 2.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>Explore
-      </button>
-      <button data-tab="events">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.400l6.100-.8z"/></svg>Events
-      </button>
-      <button data-tab="schedule">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15" rx="2.500"/><path d="M3.500 10h17M8 3v4M16 3v4"/></svg>Schedule
-      </button>
-    </nav>
-
-    <div id="toast" role="status"></div>
-  </div>
+  <div id="root"></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
