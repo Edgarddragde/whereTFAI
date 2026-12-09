@@ -1,0 +1,63 @@
+# Campus Map
+
+A mobile-first 3D walking map for a university campus. Built for students, visitors and first-timers on their phones. Cal Poly is the first campus.
+
+What it does:
+
+- 3D buildings you can tap, with search by name or building number
+- Walking directions between any places, from your location when you are on campus
+- Food, coffee, restrooms, parking, bike racks, ATMs and bus stops
+- Today's campus events placed on the map
+- Import a class schedule (.ics) and see the walk between classes, with a warning when the gap is too short
+- Works offline after the first visit: map, search, directions and schedule
+- Shareable links to a place, light and dark mode, installable to the home screen
+
+## Quick start
+
+Requires Node 20+ and [pnpm](https://pnpm.io) (`npm install -g pnpm`).
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Open the printed URL. To try it on a phone, use the "Network" URL from the same output while on the same Wi-Fi. Location only works over HTTPS or `localhost`, so on a phone over plain HTTP the location button will report an error.
+
+```bash
+pnpm build     # production build in dist/
+pnpm preview   # serve dist/ locally
+```
+
+Offline support is only active in the production build, so use `pnpm preview` to try it. See [Architecture](docs/architecture.md#offline).
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `index.html` | Page shell: map, search bar, bottom sheet, tab bar |
+| `src/` | App code (vanilla JS modules, MapLibre GL) |
+| `public/campuses/<id>/` | One folder of data per campus (the "campus pack") |
+| `public/sw.js` | Service worker that makes the site work offline |
+| `scripts/` | Python scripts that build and refresh campus data |
+| `data/raw/` | Source data the scripts work from. Not shipped |
+| `.github/workflows/deploy.yml` | Build and deploy to GitHub Pages, refresh events daily |
+| `docs/` | Developer docs |
+
+## Docs
+
+- [Architecture](docs/architecture.md): how the app is put together and where to change things
+- [Campus data](docs/data.md): the campus pack format, the data scripts, adding a new university
+- [Deployment](docs/deployment.md): hosting, the daily events refresh, when a database is worth adding
+
+## Common tasks
+
+| I want to | Go to |
+| --- | --- |
+| Change how something looks | `src/style.css` |
+| Change a screen in the bottom sheet | `VIEWS` in `src/main.js` |
+| Add a button behaviour | `ACTIONS` in `src/main.js` |
+| Add a category chip | `src/categories.js` and `scripts/fetch_pois.py` |
+| Change map colours or layers | `src/mapview.js` |
+| Fix a wrong building name or number | `OVERRIDES` in `scripts/build_pack.py`, then rebuild the pack |
+| Make an event location match a building | `aliases` in `public/campuses/calpoly/campus.json` |
+| Refresh events | `python3 scripts/fetch_events.py` |

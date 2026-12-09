@@ -1,0 +1,544 @@
+import './style.css';
+import { loadCampus } from './campus.js';
+import { createMapView } from './mapview.js';
+import { createSheet } from './sheet.js';
+import { parseSchedule } from './ics.js';
+import { CATEGORIES } from './categories.js';
+import { esc, fmtDist, walkMinutes, fmtClock, haversine, inBounds } from './geo.js';
+
+const $ = sel => document.querySelector(sel);
+const params = new URLSearchParams(location.search);
+const campusId = params.get('campus') || 'calpoly';
+const DAY_LABELS = { MO: 'Mon', TU: 'Tue', WE: 'Wed', TH: 'Thu', FR: 'Fri', SA: 'Sat', SU: 'Sun' };
+const DAY_ORDER = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+const PASSING_MIN = 10;
+
+let campus, mv, sheet;
+
+const S = {
+  tab: 'explore',
+  view: 'explore',
+  place: null,
+  cat: null,
+  query: '',
+  pick: false,
+  me: null,
+  onCampus: false,
+  stops: [],
+  legs: [],
+  classes: [],
+  day: null
+};
+
+const ME = { id: 'me', kind: 'me', name: 'My location' };
+const coordOf = p => (p.id === 'me' ? S.me : campus.target(p));
+
+boot().catch(err => {
+  console.error(err);
+  $('#sheet-title').textContent = 'Could not load the map';
+  $('#sheet-body').innerHTML = `<p class="empty">Check your connection and reload.</p>`;
+});
+
+async function boot() {
+  campus = await loadCampus(campusId);
+  const man = campus.manifest;
+  document.title = `${man.name} Map`;
+  document.documentElement.style.setProperty('--accent', man.accent || '#1f6f4a');
+  $('#search').placeholder = `Search ${man.name}`;
+
+  sheet = createSheet($('#sheet'), {
+    onChange: (snap, h) => {
+      mv?.setBottomPadding(snap === 'full' ? sheet_half() : h);
+      if (snap !== 'full' && S.view === 'search' && document.activeElement === $('#search')) $('#search').blur();
+    }
+  });
+  renderChips();
+  render();
+
+  mv = await createMapView({
+    container: 'map', campus,
+    onSelect: place => openPlace(place),
+    onDeselect: () => { if (S.view === 'place') closeOverlay(); else if (sheet.snap === 'full') sheet.set('half'); }
+  });
+  mv.setBottomPadding(sheet.height());
+  $('#app').classList.add('ready');
+  window.dispatchEvent(new Event('campus-ready'));
+
+  loadSavedSchedule();
+  const linked = campus.byId.get(decodeURIComponent(location.hash.replace(/^#p=/, '')));
+  if (linked) openPlace(linked);
+  else mv.home();
+}
+
+const sheet_half = () => Math.round(window.innerHeight * 0.42);
+
+function go(view, snap) {
+  S.view = view;
+  render();
+  if (snap) sheet.set(snap);
+  $('#sheet-body').scrollTop = 0;
+}
+
+function setTab(tab) {
+  S.tab = tab;
+  S.place = null;
+  S.pick = false;
+  clearSearch();
+  mv.select(null);
+  clearCategory(false);
+  go(tab, 'half');
+  syncMarkers();
+}
+
+function closeOverlay() {
+  S.place = null;
+  S.pick = false;
+  mv.select(null);
+  history.replaceState(null, '', location.pathname + location.search);
+  if (S.cat) go('category', 'half');
+  else if (S.stops.length && S.view === 'place') go('route', 'half');
+  else go(S.tab, 'half');
+  syncMarkers();
+}
+
+function openPlace(place, { fly = true } = {}) {
+  S.place = place;
+  S.pick = false;
+  $('#search').value = ''; S.query = '';
+  $('#search').blur();
+  mv.select(place);
+  if (fly) mv.focus(place.center);
+  history.replaceState(null, '', `${location.pathname}${location.search}#p=${encodeURIComponent(place.id)}`);
+  go('place', 'half');
+}
+
+function render() {
+  const v = VIEWS[S.view]();
+  $('#sheet-title').textContent = v.title;
+  $('#sheet-sub').textContent = v.sub || '';
+  $('#sheet-sub').hidden = !v.sub;
+  $('#sheet-close').hidden = !v.close;
+  $('#sheet-body').innerHTML = v.html;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.cat === S.cat));
+}
+
+const distFromMe = p => (S.me && S.onCampus ? haversine(S.me, p.center) : null);
+const walkLabel = m => `${walkMinutes(m)} min walk`;
+
+function placeSub(p) {
+  if (p.kind === 'building') return p.bldg ? `Building ${p.number.replace(/^0+/, '').replace(/-0$/, '')}` : 'Building';
+  const cat = CATEGORIES[p.cat];
+  const bits = [p.unnamed ? null : cat.one, p.host ? `in ${p.host.name}` : null].filter(Boolean);
+  return bits.join(' · ') || cat.label;
+}
+
+function row(p, extra = '') {
+  const d = distFromMe(p);
+  const icon = p.kind === 'poi' ? CATEGORIES[p.cat].icon : (p.bldg || '⌂');
+  const color = p.kind === 'poi' ? CATEGORIES[p.cat].color : 'var(--accent)';
+  return `<button class="row" data-act="place" data-id="${esc(p.id)}">
+    <span class="badge ${p.kind}" style="--c:${color}">${esc(icon)}</span>
+    <span class="row-main"><b>${esc(p.name)}</b><small>${esc(extra || placeSub(p))}</small></span>
+    ${d != null ? `<span class="row-meta">${walkMinutes(d)} min</span>` : ''}
+  </button>`;
+}
+
+function eventRow(e) {
+  const where = e.online ? 'Online' : e.place ? `${e.place.name}${e.room ? ` · Room ${e.room.replace(/^0+/, '')}` : ''}` : (e.building_name || '').trim() || 'Location TBA';
+  const attrs = e.place ? `data-act="place" data-id="${esc(e.place.id)}"` : `data-act="link" data-href="${esc(e.link)}"`;
+  return `<button class="row" ${attrs}>
+    <span class="time">${fmtClock(e.startMin)}</span>
+    <span class="row-main"><b>${esc(e.title)}</b><small>${esc(where)}</small></span>
+    ${e.place ? '' : '<span class="row-meta">↗</span>'}
+  </button>`;
+}
+
+const eventsLabel = () => {
+  if (!campus.eventsDate) return 'Events';
+  const d = new Date(`${campus.eventsDate}T12:00:00`);
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+};
+
+const VIEWS = {
+  explore() {
+    const man = campus.manifest;
+    const featured = (man.featured || []).map(n => campus.byBldg.get(String(n))).filter(Boolean);
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const upcoming = campus.events.filter(e => e.startMin >= nowMin - 30 || eventsLabel() !== 'Today').slice(0, 3);
+    let nearby = '';
+    if (S.me && S.onCampus) {
+      const near = campus.places.map(p => [haversine(S.me, p.center), p]).sort((a, b) => a[0] - b[0]).slice(0, 4);
+      nearby = `<h3>Near you</h3>${near.map(([, p]) => row(p)).join('')}`;
+    }
+    return {
+      title: man.name,
+      sub: 'Tap a building or search to get around',
+      html: `
+        ${S.stops.length ? `<button class="banner" data-act="show-route">Continue your route · ${S.stops.length} stop${S.stops.length > 1 ? 's' : ''} →</button>` : ''}
+        <h3>Popular spots</h3>
+        <div class="cards">${featured.map(p => `
+          <button class="card" data-act="place" data-id="${esc(p.id)}">
+            <span class="card-num">${esc(p.bldg)}</span>
+            <b>${esc(p.name)}</b>
+          </button>`).join('')}
+        </div>
+        ${nearby}
+        ${upcoming.length ? `<h3>Happening ${eventsLabel() === 'Today' ? 'today' : esc(eventsLabel())} <button class="link" data-act="tab" data-tab="events">See all</button></h3>${upcoming.map(eventRow).join('')}` : ''}
+        <h3>Your day</h3>
+        <button class="row" data-act="tab" data-tab="schedule">
+          <span class="badge building">🗓</span>
+          <span class="row-main"><b>${S.classes.length ? 'My class schedule' : 'Add your class schedule'}</b>
+          <small>${S.classes.length ? `${S.classes.length} classes · see the walk between them` : 'Import a calendar file to map the walk between classes'}</small></span>
+        </button>`
+    };
+  },
+
+  search() {
+    const results = S.query ? campus.search(S.query) : campus.places.slice().sort((a, b) => a.name.localeCompare(b.name));
+    return {
+      title: S.pick ? (S.stops.length === 1 ? 'Where are you starting?' : 'Add a stop') : S.query ? `${results.length} result${results.length === 1 ? '' : 's'}` : 'All buildings',
+      close: true,
+      html: `${S.pick && S.me && S.onCampus && !S.stops.includes(ME) ? `<button class="row" data-act="pick-me"><span class="badge me">◎</span><span class="row-main"><b>My location</b></span></button>` : ''}
+        ${results.map(p => row(p)).join('') || `<p class="empty">Nothing found for “${esc(S.query)}”. Try a building name or number.</p>`}`
+    };
+  },
+
+  category() {
+    const cat = CATEGORIES[S.cat];
+    const list = campus.pois.filter(p => p.cat === S.cat).concat(campus.places.filter(p => p.cats?.includes(S.cat)));
+    const ref = S.me && S.onCampus ? S.me : null;
+    list.sort((a, b) => ref ? haversine(ref, a.center) - haversine(ref, b.center) : (a.unnamed - b.unnamed) || a.name.localeCompare(b.name));
+    return {
+      title: cat.label,
+      sub: `${list.length} on campus${ref ? ' · nearest first' : ''}`,
+      close: true,
+      html: list.map(p => row(p, p.kind === 'poi' ? (p.host ? `in ${p.host.name}` : p.tags.cuisine?.split(';').slice(0, 3).join(', ').replace(/_/g, ' ') || cat.one) : '')).join('')
+    };
+  },
+
+  place() {
+    const p = S.place;
+    const d = distFromMe(p);
+    const inRoute = S.stops.includes(p);
+    const t = p.tags || {};
+    const facts = [];
+    if (d != null) facts.push(`🚶 ${walkLabel(d)} · ${fmtDist(d)} away`);
+    if (t.opening_hours) facts.push(`🕑 ${t.opening_hours.replace(/"/g, '')}`);
+    if (t.cuisine) facts.push(`🍽 ${t.cuisine.split(';').join(', ').replace(/_/g, ' ')}`);
+    if (t.level != null && p.kind === 'poi') facts.push(`Floor ${Number(t.level) + 1 || t.level}`);
+    if (t.wheelchair === 'yes') facts.push('♿ Wheelchair accessible');
+    const site = /^https?:\/\//.test(t.website || '') ? t.website : null;
+    const inside = p.kind === 'building' ? campus.poisIn(p).filter(x => !x.unnamed) : [];
+    const events = p.kind === 'building' ? campus.eventsAt(p) : [];
+    return {
+      title: p.name,
+      sub: placeSub(p),
+      close: true,
+      html: `
+        <div class="actions">
+          <button class="btn primary" data-act="directions">Directions</button>
+          ${S.stops.length && !inRoute ? `<button class="btn" data-act="add-stop">Add to route</button>` : ''}
+          <button class="btn" data-act="share">Share</button>
+        </div>
+        ${facts.length ? `<ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+        ${site ? `<a class="row" href="${esc(site)}" target="_blank" rel="noopener"><span class="row-main"><b>Website</b><small>${esc(new URL(site).hostname)}</small></span><span class="row-meta">↗</span></a>` : ''}
+        ${p.host ? `<h3>Located in</h3>${row(p.host)}` : ''}
+        ${events.length ? `<h3>Events here ${eventsLabel() === 'Today' ? 'today' : ''}</h3>${events.map(e => `<a class="row" href="${esc(e.link)}" target="_blank" rel="noopener"><span class="time">${fmtClock(e.startMin)}</span><span class="row-main"><b>${esc(e.title)}</b><small>${e.room ? `Room ${esc(e.room.replace(/^0+/, ''))}` : 'Details'}</small></span><span class="row-meta">↗</span></a>`).join('')}` : ''}
+        ${inside.length ? `<h3>Inside</h3>${inside.map(x => row(x, CATEGORIES[x.cat].one)).join('')}` : ''}`
+    };
+  },
+
+  route() {
+    const total = S.legs.reduce((s, l) => s + (l?.dist || 0), 0);
+    const one = S.stops.length === 1;
+    return {
+      title: one ? `To ${S.stops[0].name}` : 'Your route',
+      sub: one ? 'Choose where you are starting from' : `${walkLabel(total)} · ${fmtDist(total)}`,
+      close: true,
+      html: `
+        <ol class="stops">${S.stops.map((p, i) => `
+          ${i > 0 ? `<li class="leg">${S.legs[i] ? `${walkLabel(S.legs[i].dist)} · ${fmtDist(S.legs[i].dist)}${S.legs[i].steps ? ' · stairs' : ''}` : 'No walking path found'}</li>` : ''}
+          <li class="stop">
+            <span class="stop-n ${p.id === 'me' ? 'me' : ''}">${p.id === 'me' ? '◎' : String.fromCharCode(65 + i)}</span>
+            <button class="stop-name" data-act="${p.id === 'me' ? 'locate' : 'place'}" data-id="${esc(p.id)}">${esc(p.name)}</button>
+            <button class="x" data-act="remove-stop" data-i="${i}" aria-label="Remove stop">✕</button>
+          </li>`).join('')}
+        </ol>
+        ${one && !(S.me && S.onCampus) ? `<p class="hint">Turn on location while you are on campus, or pick a starting building.</p>` : ''}
+        <div class="actions">
+          <button class="btn primary" data-act="pick-stop">${one ? 'Choose start' : 'Add stop'}</button>
+          ${one && S.me && S.onCampus ? `<button class="btn" data-act="pick-me">From my location</button>` : ''}
+          ${S.stops.length > 1 ? `<button class="btn" data-act="reverse">Reverse</button>` : ''}
+          <button class="btn" data-act="clear-route">Clear</button>
+        </div>`
+    };
+  },
+
+  events() {
+    const mapped = campus.events.filter(e => e.place).length;
+    return {
+      title: `Events · ${eventsLabel()}`,
+      sub: campus.events.length ? `${campus.events.length} events · ${mapped} on the map` : '',
+      html: campus.events.map(eventRow).join('') || `<p class="empty">No events listed.</p>`
+    };
+  },
+
+  schedule() {
+    if (!S.classes.length) {
+      return {
+        title: 'My schedule',
+        sub: 'See the walk between your classes',
+        html: `
+          <p class="hint">Export your class schedule as a calendar (.ics) file from your student portal, then add it here. It stays on this device.</p>
+          <div class="actions">
+            <label class="btn primary">Add calendar file<input id="ics" type="file" accept=".ics,text/calendar" hidden></label>
+            ${campus.sampleScheduleUrl ? `<button class="btn" data-act="sample">Try a sample</button>` : ''}
+          </div>`
+      };
+    }
+    const days = DAY_ORDER.filter(d => S.classes.some(c => c.days.includes(d)));
+    const today = S.classes.filter(c => c.days.includes(S.day)).sort((a, b) => a.startMin - b.startMin);
+    let html = `<div class="days">${days.map(d => `<button class="${d === S.day ? 'on' : ''}" data-act="day" data-day="${d}">${DAY_LABELS[d]}</button>`).join('')}</div>`;
+    let prev = null;
+    for (const c of today) {
+      if (prev?.place && c.place && prev.place !== c.place) {
+        const leg = campus.graph.route(campus.target(prev.place), campus.target(c.place));
+        if (leg) {
+          const gap = c.startMin - prev.endMin, need = walkMinutes(leg.dist);
+          html += `<div class="walk ${need > gap ? 'tight' : ''}">↓ ${need} min walk · ${fmtDist(leg.dist)}${need > gap ? ` · only ${Math.max(gap, 0)} min between classes` : ''}</div>`;
+        }
+      }
+      html += `<button class="row" ${c.place ? `data-act="place" data-id="${esc(c.place.id)}"` : 'disabled'}>
+        <span class="time">${fmtClock(c.startMin)}</span>
+        <span class="row-main"><b>${esc(c.code)}${c.title ? ` · ${esc(c.title)}` : ''}</b>
+        <small>${c.place ? `${esc(c.place.name)}${c.room ? ` · Room ${esc(c.room)}` : ''}` : `${esc(c.loc)} · not on the map`}</small></span>
+      </button>`;
+      prev = c;
+    }
+    const routable = new Set(today.filter(c => c.place).map(c => c.place)).size;
+    html += `<div class="actions">
+      ${routable > 1 ? `<button class="btn primary" data-act="walk-day">Show ${DAY_LABELS[S.day]} route</button>` : ''}
+      <button class="btn" data-act="remove-schedule">Remove schedule</button>
+    </div>`;
+    return { title: 'My schedule', sub: `${today.length} class${today.length === 1 ? '' : 'es'} on ${DAY_LABELS[S.day]}`, html };
+  }
+};
+
+function renderChips() {
+  const counts = {};
+  for (const p of campus.pois) counts[p.cat] = (counts[p.cat] || 0) + 1;
+  $('#chips').innerHTML = Object.entries(CATEGORIES).filter(([k]) => counts[k])
+    .map(([k, c]) => `<button data-cat="${k}"><span>${c.icon}</span>${c.label}</button>`).join('');
+}
+
+function syncMarkers() {
+  if (!mv) return;
+  if (S.cat) {
+    const cat = CATEGORIES[S.cat];
+    const list = campus.pois.filter(p => p.cat === S.cat).concat(campus.places.filter(p => p.cats?.includes(S.cat)));
+    mv.setMarkers(list.map(p => ({ coord: p.center, html: cat.icon, color: cat.color, label: p.name, onClick: () => openPlace(p) })));
+  } else if (S.tab === 'events' && S.view === 'events') {
+    const seen = new Map();
+    for (const e of campus.events) if (e.place) seen.set(e.place, (seen.get(e.place) || 0) + 1);
+    mv.setMarkers([...seen].map(([p, n]) => ({ coord: p.center, html: n > 1 ? String(n) : '★', className: 'event', label: `${n} events at ${p.name}`, onClick: () => openPlace(p) })));
+  } else mv.setMarkers([]);
+}
+
+function clearCategory(rerender = true) {
+  S.cat = null;
+  if (rerender) { go(S.tab, 'half'); syncMarkers(); }
+}
+
+function updateRoute({ fit = true } = {}) {
+  S.stops = S.stops.filter(p => p.id !== 'me' || S.me);
+  S.legs = S.stops.map((p, i) => (i === 0 ? null : campus.graph.route(coordOf(S.stops[i - 1]), coordOf(p))));
+  const lines = S.legs.filter(Boolean).map(l => l.coords);
+  mv.setRoute(lines, S.stops.map((p, i) => ({ coord: coordOf(p), label: p.id === 'me' ? '' : String.fromCharCode(65 + i) })).filter(s => s.label));
+  if (fit && S.stops.length) {
+    if (lines.length) mv.fit(lines.flat());
+    else mv.focus(coordOf(S.stops[0]));
+  }
+}
+
+function directionsTo(place) {
+  mv.select(null);
+  S.place = null;
+  S.stops = S.me && S.onCampus ? [ME, place] : [place];
+  updateRoute();
+  go('route', 'half');
+  if (S.stops.length === 1 && S.me && !S.onCampus) toast('You are off campus, so pick a starting building.');
+}
+
+function addStop(place) {
+  if (S.stops.includes(place)) return;
+  if (S.stops.length === 1 && S.pick) S.stops.unshift(place);
+  else S.stops.push(place);
+  S.pick = false;
+  S.place = null;
+  clearSearch();
+  mv.select(null);
+  updateRoute();
+  go('route', 'half');
+}
+
+function clearSearch() {
+  S.query = '';
+  $('#search').value = '';
+  $('#search-clear').hidden = true;
+  $('#search').blur();
+}
+
+let watchId = null;
+function locate() {
+  if (!navigator.geolocation) return toast('Location is not available in this browser.');
+  if (S.me) {
+    if (S.onCampus) mv.focus(S.me, 17); else toast('You are not on campus right now.');
+    return;
+  }
+  $('#locate').classList.add('busy');
+  let first = true;
+  watchId = navigator.geolocation.watchPosition(pos => {
+    const next = [pos.coords.longitude, pos.coords.latitude];
+    const moved = !S.me || haversine(S.me, next) > 12;
+    S.me = next;
+    S.onCampus = inBounds(next, campus.manifest.bounds, 0.002);
+    mv.setUser(next);
+    $('#locate').classList.remove('busy');
+    $('#locate').classList.add('on');
+    if (first) {
+      first = false;
+      if (S.onCampus) mv.focus(next, 17);
+      else toast(`You are not at ${campus.manifest.name} yet. Showing the campus instead.`);
+      render();
+    } else if (moved) {
+      if (S.stops.includes(ME)) updateRoute({ fit: false });
+      if (['explore', 'category', 'route'].includes(S.view)) render();
+    }
+  }, err => {
+    $('#locate').classList.remove('busy');
+    toast(err.code === 1 ? 'Location permission was denied.' : 'Could not get your location.');
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+}
+
+const storeKey = () => `campusmap:ics:${campusId}`;
+
+function setSchedule(text, save = true) {
+  const classes = parseSchedule(text).map(c => ({ ...c, place: campus.findByLocation(c.loc) }));
+  if (!classes.length) return toast('No classes found in that file.');
+  S.classes = classes;
+  const todayCode = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][new Date().getDay()];
+  S.day = classes.some(c => c.days.includes(todayCode)) ? todayCode : DAY_ORDER.find(d => classes.some(c => c.days.includes(d)));
+  if (save) { try { localStorage.setItem(storeKey(), text); } catch { } }
+  if (S.view === 'schedule' || S.view === 'explore') render();
+}
+
+function loadSavedSchedule() {
+  try {
+    const text = localStorage.getItem(storeKey());
+    if (text) setSchedule(text, false);
+  } catch { }
+}
+
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+async function share(place) {
+  const url = location.href;
+  try {
+    if (navigator.share) await navigator.share({ title: place.name, text: `${place.name} · ${campus.manifest.name}`, url });
+    else { await navigator.clipboard.writeText(url); toast('Link copied.'); }
+  } catch { }
+}
+
+const ACTIONS = {
+  place: el => { const p = campus.byId.get(el.dataset.id); if (!p) return; if (S.pick) addStop(p); else openPlace(p); },
+  link: el => { if (/^https?:\/\//.test(el.dataset.href)) window.open(el.dataset.href, '_blank', 'noopener'); },
+  tab: el => setTab(el.dataset.tab),
+  directions: () => directionsTo(S.place),
+  'add-stop': () => addStop(S.place),
+  share: () => share(S.place),
+  'show-route': () => { updateRoute(); go('route', 'half'); },
+  'pick-stop': () => { S.pick = true; S.query = ''; $('#search').value = ''; go('search', 'full'); $('#search').focus(); },
+  'pick-me': () => { S.pick = false; clearSearch(); if (!S.stops.includes(ME)) S.stops.unshift(ME); updateRoute(); go('route', 'half'); },
+  'remove-stop': el => { S.stops.splice(+el.dataset.i, 1); updateRoute(); if (S.stops.length) render(); else closeOverlay(); },
+  reverse: () => { S.stops.reverse(); updateRoute(); render(); },
+  'clear-route': () => { S.stops = []; updateRoute(); closeOverlay(); },
+  locate: () => locate(),
+  day: el => { S.day = el.dataset.day; render(); },
+  sample: async () => { setSchedule(await (await fetch(campus.sampleScheduleUrl)).text()); },
+  'remove-schedule': () => { S.classes = []; try { localStorage.removeItem(storeKey()); } catch { } render(); },
+  'walk-day': () => {
+    const places = S.classes.filter(c => c.days.includes(S.day) && c.place).sort((a, b) => a.startMin - b.startMin).map(c => c.place);
+    S.stops = places.filter((p, i) => p !== places[i - 1]);
+    updateRoute();
+    go('route', 'half');
+  }
+};
+
+$('#sheet').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (el) ACTIONS[el.dataset.act]?.(el);
+});
+$('#sheet').addEventListener('change', async e => {
+  if (e.target.id === 'ics' && e.target.files[0]) setSchedule(await e.target.files[0].text());
+});
+$('#sheet-close').addEventListener('click', () => {
+  if (S.view === 'category') clearCategory();
+  else if (S.view === 'route') { go(S.tab, 'half'); syncMarkers(); }
+  else { $('#search').value = ''; S.query = ''; closeOverlay(); }
+});
+
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) setTab(b.dataset.tab);
+});
+
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (S.cat === b.dataset.cat) return clearCategory();
+  S.cat = b.dataset.cat;
+  S.place = null;
+  mv.select(null);
+  go('category', 'half');
+  syncMarkers();
+  mv.home();
+});
+
+const searchEl = $('#search');
+searchEl.addEventListener('focus', () => { if (S.view !== 'search') { S.query = searchEl.value; go('search', 'full'); } else sheet.set('full'); });
+searchEl.addEventListener('input', () => { S.query = searchEl.value; if (S.view !== 'search') go('search', 'full'); else render(); $('#search-clear').hidden = !S.query; });
+$('#search-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const first = campus.search(S.query)[0];
+  if (first) (S.pick ? addStop : openPlace)(first);
+});
+$('#search-clear').addEventListener('click', () => { searchEl.value = ''; S.query = ''; $('#search-clear').hidden = true; if (S.view === 'search') render(); searchEl.focus(); });
+
+$('#locate').addEventListener('click', locate);
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(reg => {
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (e.data?.type === 'warmed') document.documentElement.dataset.offline = 'ready';
+    });
+    const send = () => reg.active.postMessage({
+      type: 'warm',
+      urls: performance.getEntriesByType('resource').map(r => r.name).concat(location.href.split('#')[0]),
+      bounds: campus?.manifest.bounds
+    });
+    if (campus) send(); else window.addEventListener('campus-ready', send, { once: true });
+  }).catch(() => {});
+}
+
+window.addEventListener('offline', () => toast('You are offline. The map and directions still work.'));
+$('#tilt').addEventListener('click', () => { $('#tilt').textContent = mv.toggle3D() ? '2D' : '3D'; });

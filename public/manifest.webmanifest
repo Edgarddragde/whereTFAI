@@ -1,0 +1,12 @@
+{
+  "name": "Campus Map",
+  "short_name": "Campus Map",
+  "description": "3D walking map of campus",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#1f6f4a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

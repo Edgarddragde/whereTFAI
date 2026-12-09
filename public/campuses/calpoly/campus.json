@@ -1,0 +1,29 @@
+{
+  "id": "calpoly",
+  "name": "Cal Poly",
+  "fullName": "California Polytechnic State University, San Luis Obispo",
+  "center": [-120.6596, 35.3015],
+  "zoom": 15.6,
+  "bearing": -20,
+  "bounds": [-120.6759, 35.2957, -120.6489, 35.3122],
+  "accent": "#1f6f4a",
+  "files": {
+    "map": "map.geojson",
+    "pois": "pois.json",
+    "events": "events.json",
+    "sampleSchedule": "sample_schedule.ics"
+  },
+  "eventsSource": "https://now.calpoly.edu",
+  "featured": ["65", "35", "180", "43", "6", "1"],
+  "aliases": {
+    "chumash auditorium": "65",
+    "university union": "65",
+    "uu plaza": "65",
+    "kennedy library": "35",
+    "library": "35",
+    "baker center": "180",
+    "rec center": "43",
+    "performing arts center": "6",
+    "pac": "6"
+  }
+}

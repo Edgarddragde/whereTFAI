@@ -1,0 +1,125 @@
+# Architecture
+
+The site is fully static: HTML, CSS, JS and a few JSON files. There is no server and no database. Everything, including routing, runs in the browser.
+
+Source files carry no comments by convention. This document is the explanation.
+
+## Stack
+
+- **Vite** for dev server and build
+- **MapLibre GL JS 5** for the map (pinned to v5; v6 changed its packaging)
+- **OpenFreeMap** for basemap tiles and fonts (free, no API key)
+- No UI framework. The UI is template strings rendered into the bottom sheet
+
+## Modules
+
+| File | Responsibility |
+| --- | --- |
+| `src/main.js` | App state, the sheet views, user actions, geolocation, schedule storage |
+| `src/campus.js` | Loads a campus pack and builds the indexes: places, search, event and schedule matching, route targets |
+| `src/mapview.js` | The MapLibre map: style, 3D buildings, labels, markers, route line, camera |
+| `src/graph.js` | Walking graph built from path lines, shortest path (Dijkstra with a binary heap) |
+| `src/sheet.js` | The draggable bottom sheet with three positions: peek, half, full |
+| `src/ics.js` | Reads `.ics` calendar files into a list of class meetings |
+| `src/categories.js` | Category list: label, icon, colour |
+| `src/geo.js` | Distance, centroid, point-in-polygon, formatting, HTML escaping |
+| `src/style.css` | All styling. Colours are CSS variables, dark mode follows the system |
+
+## Screen layout
+
+```
+search bar + category chips     #top
+map (full screen)               #map
+floating buttons (2D/3D, me)    #fabs
+bottom sheet                    #sheet
+tab bar                         #tabs
+```
+
+On screens wider than 760px the same phone UI docks to the left over a full-width map.
+
+## State and rendering
+
+`main.js` holds one state object `S`:
+
+- `tab`: `explore`, `events` or `schedule`
+- `view`: what the sheet shows. A tab, or an overlay: `search`, `category`, `place`, `route`
+- `place`, `cat`, `query`: the selected place, active category, search text
+- `pick`: true while search is being used to choose a route stop
+- `me`, `onCampus`: the user's position and whether it is inside the campus bounds
+- `stops`, `legs`: the current route. `legs[i]` is the walk from stop `i-1` to stop `i`
+- `classes`, `day`: the imported schedule and selected weekday
+
+`VIEWS[S.view]()` returns `{ title, sub, html, close }`. `render()` writes that into the sheet. `go(view, snap)` switches view and moves the sheet.
+
+Buttons in the sheet carry `data-act="name"`. One click listener on the sheet looks the name up in `ACTIONS`. To add a behaviour, add the attribute in a view and a function in `ACTIONS`.
+
+All text that comes from data goes through `esc()` before it is put into HTML.
+
+## Places
+
+`campus.js` turns the data into **places**, the one shape the UI works with:
+
+- Buildings: `{ id: 'b<osm id>', kind: 'building', name, bldg, number, center, ring, featureIds, entrances }`. Polygons that share a name and number are merged into one place
+- Points of interest: `{ id: 'p<osm id>', kind: 'poi', cat, name, center, tags, host }`. `host` is the building the point sits inside, if any
+
+Lookups: `byId`, `byBldg` (building number, preferring the main structure such as `052-0` over annexes), `byFeature` (map polygon to place).
+
+## Routing
+
+`graph.js` snaps path coordinates to a roughly 1 m grid so that lines sharing an OSM node connect. Only the largest connected piece of the network is used, so any two points are reachable. Stairs and service roads cost more than their length, which makes routes prefer walkways.
+
+A route ends at `campus.target(place)`: a mapped main entrance, else any entrance, else the building corner closest to the path network. Walking time uses 1.35 m/s (`WALK_MPS` in `geo.js`).
+
+Directions flow:
+
+1. "Directions" on a place. If the user is located on campus the route is `[me, place]`
+2. Otherwise the route has one stop and the app asks for a start. The first place picked is put in front
+3. Further stops are appended. Stops can be removed or reversed
+
+## Map
+
+`mapview.js` fetches the basemap style, removes its 3D building layers and appends the campus layers: paths, route line, extruded buildings, labels. If the basemap cannot be fetched the campus data is drawn on a plain background, so the map still works.
+
+Selection uses MapLibre feature state (`selected`) on the building polygons. Point markers, route stop letters and the user dot are DOM markers so they always sit above the 3D buildings. The route line is drawn beneath buildings on purpose so it reads as going around them.
+
+The camera keeps the focus point in the visible area above the sheet using the sheet height passed to `setBottomPadding`.
+
+## URLs
+
+- `?campus=<id>` selects the campus pack. Default is `calpoly`
+- `#p=<place id>` opens a place. This is what "Share" sends
+
+## Storage
+
+The imported schedule is kept in `localStorage` under `campusmap:ics:<campus id>`. Nothing leaves the device.
+
+## Offline
+
+`public/sw.js` is a service worker. `main.js` registers it in production builds only, so it never caches anything during `pnpm dev`.
+
+What it stores:
+
+- **The app**: after the first load the page tells the worker which files it loaded, and the worker saves them along with the campus pack
+- **The basemap**: both light and dark styles, icons, label fonts, and the map tiles covering the campus bounds at zoom 13 and 14. MapLibre scales those tiles up for closer zooms, so the whole campus is covered
+- **Anything else from the tile server** is saved as it is viewed, up to 800 entries
+
+How requests are answered:
+
+| Request | Rule |
+| --- | --- |
+| `/assets/*` (hashed build files), tiles, fonts, icons | Saved copy if there is one, else network |
+| The page, campus pack files, basemap styles | Network first. Falls back to the saved copy when offline or after 3 seconds |
+
+When everything is saved the worker replies and `main.js` sets `data-offline="ready"` on `<html>`. That is roughly 3.5 MB.
+
+Works offline: the map, search, places, categories, directions, the schedule, location. Does not: event and website links, and events only refresh when online.
+
+To throw away everything saved on users' devices after a breaking change, bump `VERSION` at the top of `public/sw.js`.
+
+To test: `pnpm build && pnpm preview`, load the page, wait a few seconds, then in Chrome DevTools set Network to Offline and reload. To reset, DevTools, Application, Storage, "Clear site data".
+
+## Testing by hand
+
+Chrome DevTools device toolbar at 390x844 covers most of it. Use the Sensors panel to set a location on campus, for example latitude 35.3005, longitude -120.6625.
+
+Flows worth checking after a change: search then open a place, directions with and without location, a category chip, the sample schedule, the events tab.

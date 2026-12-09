@@ -1,0 +1,169 @@
+import { centroid, ringArea, pointInRing, haversine } from './geo.js';
+import { buildGraph } from './graph.js';
+import { CATEGORIES } from './categories.js';
+
+const getJSON = url => fetch(url).then(r => {
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.json();
+});
+
+const norm = s => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+
+export async function loadCampus(id) {
+  const base = `${import.meta.env.BASE_URL}campuses/${id}/`;
+  const manifest = await getJSON(`${base}campus.json`);
+  const files = manifest.files;
+  const [geo, poiList, eventFile] = await Promise.all([
+    getJSON(base + files.map),
+    files.pois ? getJSON(base + files.pois).catch(() => []) : [],
+    files.events ? getJSON(base + files.events).catch(() => null) : null
+  ]);
+
+  const paths = [], entrances = new Map(), buildingFeatures = [];
+  for (const f of geo.features) {
+    const k = f.properties.kind;
+    if (k === 'path') paths.push(f);
+    else if (k === 'building') buildingFeatures.push(f);
+    else if (k === 'entrance') {
+      const list = entrances.get(f.properties.bldg_id) || [];
+      list.push({ coord: f.geometry.coordinates, main: f.properties.etype === 'main' });
+      entrances.set(f.properties.bldg_id, list);
+    }
+  }
+  const graph = buildGraph(paths);
+
+  const places = [];
+  const byId = new Map();
+  const byFeature = new Map();
+  const byName = new Map();
+  for (const f of buildingFeatures) {
+    const p = f.properties;
+    const name = (p.name || '').trim();
+    if (!name) continue;
+    const ring = f.geometry.coordinates[0];
+    const area = ringArea(ring);
+    const key = `${norm(name)}|${p.number || ''}`;
+    let place = byName.get(key);
+    if (!place) {
+      place = {
+        id: `b${p.id}`, kind: 'building', name, bldg: p.bldg || '', number: p.number || '',
+        center: centroid(ring), ring, area, h: p.h || 8,
+        featureIds: [], entrances: [], search: norm(name)
+      };
+      byName.set(key, place);
+      places.push(place);
+      byId.set(place.id, place);
+    } else if (area > place.area) {
+      Object.assign(place, { center: centroid(ring), ring, area, h: p.h || 8 });
+    }
+    place.featureIds.push(p.id);
+    if (entrances.has(p.id)) place.entrances.push(...entrances.get(p.id));
+    byFeature.set(p.id, place);
+  }
+
+  const byBldg = new Map();
+  for (const pl of places) {
+    if (!pl.bldg) continue;
+    const cur = byBldg.get(pl.bldg);
+    const isMain = pl.number.endsWith('-0');
+    if (!cur || (isMain && !cur.number.endsWith('-0')) || (isMain === cur.number.endsWith('-0') && pl.area > cur.area)) {
+      byBldg.set(pl.bldg, pl);
+    }
+  }
+
+  const pois = [];
+  for (const p of poiList) {
+    const cat = CATEGORIES[p.cat];
+    if (!cat) continue;
+    const center = [p.lon, p.lat];
+    const host = places.find(b => pointInRing(center, b.ring));
+    const place = {
+      id: `p${p.id}`, kind: 'poi', cat: p.cat, name: p.name || cat.one, unnamed: !p.name,
+      center, tags: p.tags || {}, host, search: norm(`${p.name} ${cat.label} ${p.tags?.cuisine || ''}`)
+    };
+    if (host && norm(host.name) === norm(p.name)) { host.cats = [...(host.cats || []), p.cat]; host.tags = { ...p.tags, ...host.tags }; continue; }
+    pois.push(place);
+    byId.set(place.id, place);
+  }
+
+  const aliases = new Map(Object.entries(manifest.aliases || {}).map(([k, v]) => [norm(k), String(v)]));
+
+  function findByName(raw) {
+    const q = norm(raw);
+    if (!q) return null;
+    if (aliases.has(q) && byBldg.has(aliases.get(q))) return byBldg.get(aliases.get(q));
+    let hit = places.find(p => p.search === q);
+    if (hit) return hit;
+    if (q.length > 4) {
+      hit = places.filter(p => p.search.includes(q) || (p.search.length >= 10 && q.includes(p.search)))
+        .sort((a, b) => b.search.length - a.search.length)[0];
+      if (hit) return hit;
+    }
+    for (const [alias, num] of aliases) if (q.includes(alias) && byBldg.has(num)) return byBldg.get(num);
+    return null;
+  }
+
+  function findByLocation(loc) {
+    const m = String(loc || '').match(/\b(\d{1,3})[A-Z]?\s*-\s*\d+/);
+    if (m && byBldg.has(String(+m[1]))) return byBldg.get(String(+m[1]));
+    return findByName(String(loc || '').replace(/\s*\d[\d\sA-Z-]*$/, ''));
+  }
+
+  function target(place) {
+    if (place.target) return place.target;
+    let t = place.center;
+    if (place.kind === 'building') {
+      if (place.entrances.length) {
+        const pool = place.entrances.filter(e => e.main);
+        t = (pool.length ? pool : place.entrances)
+          .slice().sort((a, b) => haversine(a.coord, place.center) - haversine(b.coord, place.center))[0].coord;
+      } else if (graph.connected) {
+        let bd = Infinity;
+        for (const v of place.ring) {
+          const d = haversine(v, graph.coordOf(graph.nearest(v)));
+          if (d < bd) { bd = d; t = v; }
+        }
+      }
+    } else if (place.host) {
+      t = target(place.host);
+    }
+    place.target = t;
+    return t;
+  }
+
+  function search(query, limit = 30) {
+    const q = norm(query);
+    if (!q) return [];
+    const num = q.match(/^(?:bldg|building|#)?\s*(\d{1,3})[a-z]?$/)?.[1];
+    const scored = [];
+    for (const p of [...places, ...pois]) {
+      let s = 0;
+      if (num && p.bldg === String(+num)) s = p.number.endsWith('-0') ? 100 : 90;
+      else if (p.search.startsWith(q)) s = 80;
+      else if (p.search.includes(` ${q}`)) s = 60;
+      else if (p.search.includes(q)) s = 40;
+      else if (q.split(' ').every(t => p.search.includes(t))) s = 30;
+      if (!s) continue;
+      if (p.kind === 'poi') s -= p.unnamed ? 25 : 5;
+      scored.push([s, p]);
+    }
+    for (const [alias, n] of aliases) {
+      if (alias.startsWith(q) && byBldg.has(n) && !scored.some(([, p]) => p === byBldg.get(n))) scored.push([70, byBldg.get(n)]);
+    }
+    return scored.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).slice(0, limit).map(x => x[1]);
+  }
+
+  const events = (eventFile?.events || []).map((e, i) => {
+    const place = e.online ? null : (findByName(e.building_name) || (e.bldg && byBldg.get(e.bldg)) || null);
+    const [h, m] = (e.start || '0:0').split(':').map(Number);
+    return { ...e, id: i, startMin: h * 60 + m, place };
+  });
+
+  return {
+    id, manifest, geo, graph, places, pois, events, eventsDate: eventFile?.date || null,
+    byId, byFeature, byBldg, findByName, findByLocation, target, search,
+    sampleScheduleUrl: files.sampleSchedule ? base + files.sampleSchedule : null,
+    poisIn: place => pois.filter(p => p.host === place),
+    eventsAt: place => events.filter(e => e.place === place)
+  };
+}

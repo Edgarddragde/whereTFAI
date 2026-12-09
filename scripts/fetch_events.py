@@ -6,21 +6,19 @@ Each event location like "Recreation Center 043 -0215 (Studio 3)" parses into
 building_name / building_id / room / room_description. We also normalize the
 building id ("043" -> "43", "019A" -> "19") to match the map's `bldg` property.
 
-Source: live RSS at now.calpoly.edu/events.rss, with a fallback to a local
-events.xml snapshot so the script still works offline.
+Source: live RSS at now.calpoly.edu/events.rss. If the fetch fails the existing
+events.json is left untouched.
 
-Usage: python3 fetch_events.py   # writes events.json (today's events)
+Usage: python3 scripts/fetch_events.py   # writes public/campuses/calpoly/events.json
 """
-import urllib.request
 import xml.etree.ElementTree as ET
-import re
-import json
+import urllib.request, re, json
 from datetime import datetime
+from pathlib import Path
 
 URL = "https://now.calpoly.edu/events.rss"
-FALLBACK_XML = "/Users/edgardaviles/experiments/events-calpoly/events.xml"
-OUT = "events.json"
-
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "public" / "campuses" / "calpoly" / "events.json"
 
 def parse_location(location):
     pattern = r"^(.*?)\s+(\d{3}[A-Za-z]?)\s*-\s*(\d{4})(.*)$"
@@ -49,8 +47,8 @@ def get_feed():
             print("fetched live feed")
             return r.read()
     except Exception as e:
-        print(f"live fetch failed ({e}); using local snapshot")
-        return open(FALLBACK_XML, "rb").read()
+        # keep the previously published events.json rather than failing the build
+        raise SystemExit(f"live fetch failed ({e}); keeping existing {OUT.name}")
 
 
 def is_online(loc):
