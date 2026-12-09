@@ -85,6 +85,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect, t
         ...base.sources,
         campus: { type: 'geojson', data: campus.geo, promoteId: 'id', attribution: '© OpenStreetMap contributors' },
         grounds: { type: 'geojson', data: campus.grounds, promoteId: 'id' },
+        roads: { type: 'geojson', data: campus.roads },
         dem: { type: 'raster-dem', tiles: DEM_TILES, encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Terrain: AWS Terrain Tiles' },
         'dem-shade': { type: 'raster-dem', tiles: DEM_TILES, encoding: 'terrarium', tileSize: 256, maxzoom: 15 },
         labels: { type: 'geojson', data: labelData },
@@ -145,6 +146,11 @@ export async function createMapView({ container, campus, onSelect, onDeselect, t
         {
           id: 'campus-paths', type: 'line', source: 'campus', minzoom: 15,
           filter: ['all', ['==', ['get', 'kind'], 'path'], ['!=', ['get', 'highway'], 'service']],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': c.path, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.6, 19, 3], 'line-opacity': 0.8 }
+        },
+        {
+          id: 'campus-streets', type: 'line', source: 'roads', minzoom: 15,
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: { 'line-color': c.path, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.6, 19, 3], 'line-opacity': 0.8 }
         },
