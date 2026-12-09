@@ -3,7 +3,7 @@ import { haversine } from './geo.js';
 const SNAP = 1e5;
 const keyOf = c => `${Math.round(c[0] * SNAP)},${Math.round(c[1] * SNAP)}`;
 
-const COST = { steps: 1.6, service: 1.15 };
+const COST = { steps: 1.6, service: 1.15, primary: 1.15, secondary: 1.15, tertiary: 1.15, unclassified: 1.15, residential: 1.15, living_street: 1.15 };
 
 class MinHeap {
   constructor() { this.k = []; this.v = []; }

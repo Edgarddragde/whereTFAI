@@ -12,7 +12,7 @@
     "pois": "pois.json",
     "events": "events.json",
     "rooms": "rooms.json",
-    "grounds": "grounds.geojson",
+    "grounds": "grounds.geojson", "roads": "roads.geojson",
     "sampleSchedule": "sample_schedule.ics"
   },
   "indoor": "indoor/",

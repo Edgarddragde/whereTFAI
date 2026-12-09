@@ -20,11 +20,12 @@ export async function loadCampus(id) {
   const base = `${import.meta.env.BASE_URL}campuses/${id}/`;
   const manifest = await getJSON(`${base}campus.json`);
   const files = manifest.files;
-  const [geo, poiList, eventFile, grounds] = await Promise.all([
+  const [geo, poiList, eventFile, grounds, roads] = await Promise.all([
     getJSON(base + files.map),
     files.pois ? getJSON(base + files.pois).catch(() => []) : [],
     files.events ? getJSON(base + files.events).catch(() => null) : null,
-    files.grounds ? getJSON(base + files.grounds).catch(() => null) : null
+    files.grounds ? getJSON(base + files.grounds).catch(() => null) : null,
+    files.roads ? getJSON(base + files.roads).catch(() => null) : null
   ]);
 
   const paths = [], entrances = new Map(), buildingFeatures = [];
@@ -38,7 +39,10 @@ export async function loadCampus(id) {
       entrances.set(f.properties.bldg_id, list);
     }
   }
-  const graph = buildGraph(paths);
+  const roadData = roads || { type: 'FeatureCollection', features: [] };
+  const pathIds = new Set(paths.map(f => `w${f.properties.id}`));
+  const streets = roadData.features.filter(f => !pathIds.has(String(f.properties.id).split('-')[0]));
+  const graph = buildGraph([...paths, ...streets]);
 
   const places = [];
   const byId = new Map();
@@ -262,7 +266,7 @@ export async function loadCampus(id) {
   return {
     loadRooms, facility, floorOf, roomPoint, indoor,
     fileUrls: Object.values(files).map(f => new URL(base + f, location.href).href),
-    id, manifest, geo, graph, grounds: groundsData, byGround, places, pois, events, eventsDate: eventFile?.date || null,
+    id, manifest, geo, graph, grounds: groundsData, roads: roadData, byGround, places, pois, events, eventsDate: eventFile?.date || null,
     byId, byFeature, byBldg, findByName, findByLocation, target, search,
     sampleScheduleUrl: files.sampleSchedule ? base + files.sampleSchedule : null,
     poisIn: place => pois.filter(p => p.host === place),
