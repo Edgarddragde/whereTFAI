@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Fetch campus points of interest (parking, bike racks, bus stops, ATMs) from OSM.
 
+Keeps only points inside the campus boundary (data/raw/campus_boundary.json), so
+apartment lots and bike racks in the neighbourhood around campus are left out.
+
 Writes public/campuses/<campus>/pois.json as a compact list:
   [{id, cat, name, lon, lat, tags:{...}}]
 
@@ -8,6 +11,7 @@ Usage: python3 scripts/fetch_pois.py [campus]     (default: calpoly)
 """
 import json, sys, urllib.parse, urllib.request
 from pathlib import Path
+from fetch_grounds import load_boundary, in_ring
 
 ROOT = Path(__file__).resolve().parent.parent
 ENDPOINTS = [
@@ -69,6 +73,7 @@ def categorize(tags):
 def main():
     campus = sys.argv[1] if len(sys.argv) > 1 else "calpoly"
     data = fetch(query(bbox_of(campus)))
+    boundary = load_boundary(campus)
     out, seen = [], set()
     for el in data["elements"]:
         tags = el.get("tags", {})
@@ -80,6 +85,8 @@ def main():
         lon = el.get("lon") or el.get("center", {}).get("lon")
         lat = el.get("lat") or el.get("center", {}).get("lat")
         if lon is None:
+            continue
+        if boundary and not in_ring([lon, lat], boundary):
             continue
         key = (cat, round(lon, 4), round(lat, 4), tags.get("name", ""))
         if key in seen:
