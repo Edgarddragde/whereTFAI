@@ -7,6 +7,32 @@ const BASEMAPS = {
   dark: 'https://tiles.openfreemap.org/styles/dark'
 };
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+const DEM_TILES = ['campusdem://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'];
+
+let demBand = null;
+maplibregl.addProtocol('campusdem', async (params, abort) => {
+  const res = await fetch(params.url.replace('campusdem://', 'https://'), { signal: abort.signal });
+  if (!res.ok) throw new Error(`DEM ${res.status}`);
+  const bitmap = await createImageBitmap(await res.blob());
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bitmap, 0, 0);
+  if (demBand) {
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const px = img.data;
+    const { base, top, factor } = demBand;
+    for (let i = 0; i < px.length; i += 4) {
+      const h = px[i] * 256 + px[i + 1] + px[i + 2] / 256 - 32768;
+      const v = h + (factor - 1) * Math.min(Math.max(h - base, 0), top - base) + 32768;
+      px[i] = Math.floor(v / 256);
+      px[i + 1] = Math.floor(v) % 256;
+      px[i + 2] = Math.round((v - Math.floor(v)) * 256) % 256;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  return { data: await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer() };
+});
+const TERRAIN = { source: 'dem', exaggeration: 1 };
 
 const PALETTE = {
   light: { bg: '#eef0ec', named: '#d8cfbf', other: '#e7e3da', path: '#b9b3a6', label: '#3b3a36', halo: '#ffffff', route: '#1a73e8', routeCase: '#ffffff', floor: '#fbfaf7', wall: '#4a4741',
@@ -17,7 +43,9 @@ const PALETTE = {
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
-export async function createMapView({ container, campus, onSelect, onDeselect }) {
+export async function createMapView({ container, campus, onSelect, onDeselect, terrain = false }) {
+  let terrainOn = terrain;
+  demBand = campus.manifest.terrain || null;
   const man = campus.manifest;
   const accent = man.accent || '#1f6f4a';
   let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -54,13 +82,32 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
         ...base.sources,
         campus: { type: 'geojson', data: campus.geo, promoteId: 'id', attribution: '© OpenStreetMap contributors' },
         grounds: { type: 'geojson', data: campus.grounds, promoteId: 'id' },
+        dem: { type: 'raster-dem', tiles: DEM_TILES, encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Terrain: AWS Terrain Tiles' },
+        'dem-shade': { type: 'raster-dem', tiles: DEM_TILES, encoding: 'terrarium', tileSize: 256, maxzoom: 15 },
         labels: { type: 'geojson', data: labelData },
         route: { type: 'geojson', data: routeData },
         'indoor-walls': { type: 'geojson', data: indoorState.walls },
         'indoor-rooms': { type: 'geojson', data: indoorState.rooms }
       },
+      ...(terrainOn ? { terrain: TERRAIN } : {}),
+      sky: {
+        'sky-color': theme === 'dark' ? '#0d1117' : '#cfe3f5',
+        'horizon-color': theme === 'dark' ? '#1b2230' : '#eef3f7',
+        'fog-color': theme === 'dark' ? '#14171c' : '#eef0ec',
+        'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.6
+      },
       layers: [
         ...base.layers,
+        {
+          id: 'hillshade', type: 'hillshade', source: 'dem-shade',
+          layout: { visibility: terrainOn ? 'visible' : 'none' },
+          paint: {
+            'hillshade-exaggeration': 0.35,
+            'hillshade-shadow-color': theme === 'dark' ? '#000000' : '#5a5a5a',
+            'hillshade-highlight-color': theme === 'dark' ? '#3a4250' : '#ffffff',
+            'hillshade-accent-color': theme === 'dark' ? '#000000' : '#6b6b6b'
+          }
+        },
         {
           id: 'grounds-fill', type: 'fill', source: 'grounds',
           filter: ['==', ['geometry-type'], 'Polygon'],
@@ -154,7 +201,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
     container,
     style: await buildStyle(),
     center: man.center, zoom: man.zoom ?? 15.5, pitch: 55, bearing: man.bearing ?? 0,
-    minZoom: 13, maxZoom: 20, maxPitch: 70,
+    minZoom: 13, maxZoom: 20, maxPitch: 80,
     maxBounds: [[w - 0.03, s - 0.02], [e + 0.03, n + 0.02]],
     attributionControl: false
   });
@@ -281,6 +328,14 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
   function home() {
     map.easeTo({ center: man.center, zoom: man.zoom ?? 15.5, pitch: 55, bearing: man.bearing ?? 0, offset: offset(), duration: 800 });
   }
+  function toggleTerrain() {
+    terrainOn = !terrainOn;
+    map.setTerrain(terrainOn ? TERRAIN : null);
+    map.setLayoutProperty('hillshade', 'visibility', terrainOn ? 'visible' : 'none');
+    if (terrainOn && map.getPitch() < 30) map.easeTo({ pitch: 60, duration: 600 });
+    return terrainOn;
+  }
+
   function toggle3D() {
     const to3D = map.getPitch() < 10;
     map.easeTo({ pitch: to3D ? 55 : 0, duration: 500 });
@@ -294,7 +349,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
   });
 
   return {
-    map, select, setMarkers, setRoute, setUser, focus, fit, home, toggle3D, setIndoor, showFloor,
+    map, select, setMarkers, setRoute, setUser, focus, fit, home, toggle3D, toggleTerrain, setIndoor, showFloor,
     setBottomPadding: px => { padBottom = px; }
   };
 }

@@ -16,6 +16,7 @@
     "sampleSchedule": "sample_schedule.ics"
   },
   "indoor": "indoor/",
+  "terrain": { "base": 85, "top": 145, "factor": 2.5 },
   "eventsSource": "https://now.calpoly.edu",
   "featured": ["65", "35", "180", "43", "6", "1"],
   "aliases": {

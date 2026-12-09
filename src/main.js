@@ -61,10 +61,13 @@ async function boot() {
 
   mv = await createMapView({
     container: 'map', campus,
+    terrain: params.get('terrain') === '1',
     onSelect: place => openPlace(place),
     onDeselect: () => { if (S.view === 'place') closeOverlay(); else if (sheet.snap === 'full') sheet.set('half'); }
   });
   mv.setBottomPadding(sheet.height());
+  $('#terrain').classList.toggle('on', params.get('terrain') === '1');
+  if (import.meta.env.DEV) window.mv = mv;
   $('#app').classList.add('ready');
   window.dispatchEvent(new Event('campus-ready'));
 
@@ -664,4 +667,5 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 window.addEventListener('offline', () => toast('You are offline. The map and directions still work.'));
+$('#terrain').addEventListener('click', () => { $('#terrain').classList.toggle('on', mv.toggleTerrain()); });
 $('#tilt').addEventListener('click', () => { $('#tilt').textContent = mv.toggle3D() ? '2D' : '3D'; });

@@ -98,6 +98,8 @@ Directions flow:
 
 Selection uses MapLibre feature state (`selected`) on the building polygons. Point markers, route stop letters and the user dot are DOM markers so they always sit above the 3D buildings. The route line is drawn beneath buildings on purpose so it reads as going around them.
 
+Terrain (trial): the mountain button, or `?terrain=1` in the URL, turns on real ground heights from AWS Terrain Tiles (`dem` source, `map.setTerrain`) and a hillshade layer. Buildings, grounds, paths and markers sit on the slope automatically. Campus relief is small next to the hills (about 40 m across campus against 320 m hilltops), so true height looks flat. The `campusdem://` protocol in `mapview.js` rewrites each elevation tile as it loads: heights between `terrain.base` and `terrain.top` in `campus.json` (85 m and 145 m for Cal Poly, the campus band from Slack Street to the red-brick dorms) are stretched by `terrain.factor` (2.5). Everything above the band is lifted by the same amount, so the hills keep their shape and there are no seams. Remove `terrain` from `campus.json` to show true height. It is off by default. To remove it, delete the `dem`/`dem-shade` sources, the `hillshade` layer, `toggleTerrain` and the `#terrain` button.
+
 The camera keeps the focus point in the visible area above the sheet using the sheet height passed to `setBottomPadding`.
 
 ## URLs

@@ -27,6 +27,8 @@ On these hosts the events file only refreshes when a build runs. Trigger a daily
 
 - `tiles.openfreemap.org` for the basemap and label fonts. Free, no key. If it is unreachable the campus still renders on a plain background, without labels
 
+- `s3.amazonaws.com/elevation-tiles-prod` (AWS Terrain Tiles, public, no key) for hill heights, only while terrain is switched on
+
 Nothing else. No analytics, no backend.
 
 ## Offline and updates

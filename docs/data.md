@@ -37,6 +37,7 @@ Each university is a folder under `public/campuses/<id>/`. The app loads whichev
 - `bounds` is `[west, south, east, north]`. It limits panning and decides whether the user counts as on campus
 - `accent` is the brand colour used for buttons and the selected building
 - `featured` is a list of building numbers shown as "Popular spots"
+- `terrain` (optional) stretches the campus's own height band when terrain is on: `{ "base": 85, "top": 145, "factor": 2.5 }` means ground between 85 m and 145 m above sea level is shown 2.5 times as steep. Pick `base` near the lowest point of campus and `top` near the highest building ground
 - `indoor` is the folder holding the per-building wall files. Leave it out for a campus without them
 - `aliases` maps a lowercase name to a building number. Use it when an event or schedule location does not match a building name, for example a room inside a building
 
