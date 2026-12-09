@@ -7,6 +7,13 @@ const getJSON = url => fetch(url).then(r => {
   return r.json();
 });
 
+const SPORT_NAMES = {
+  basketball: 'Basketball court',
+  beachvolleyball: 'Volleyball court',
+  volleyball: 'Volleyball court',
+  tennis: 'Tennis court'
+};
+
 const norm = s => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 export async function loadCampus(id) {
@@ -67,7 +74,7 @@ export async function loadCampus(id) {
   const byGround = new Map();
   for (const f of groundsData.features) {
     const p = f.properties;
-    const name = (p.name || '').replace(/^\d{1,3}[A-Z]?\s*-\s*/, '').trim();
+    const name = (p.name || '').replace(/^\d{1,3}[A-Z]?\s*-\s*/, '').trim() || (p.kind === 'court' ? SPORT_NAMES[p.sport] : '');
     if (!name || f.geometry.type.includes('Line')) continue;
     const ring = f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0];
     const place = { id: `g${p.id}`, kind: 'ground', ground: p.kind, sport: p.sport || '', name, center: centroid(ring), groundId: p.id, search: norm(`${name} ${p.kind} ${p.sport || ''}`) };

@@ -12,13 +12,20 @@ export const GROUNDS = {
   pool: { label: 'Pool', icon: '🏊' }
 };
 
+const SPORT_ICONS = { basketball: '🏀', beachvolleyball: '🏐', volleyball: '🏐', tennis: '🎾' };
+
+function sportLabel(p) {
+  const sport = (p.sport || '').replace('beachvolleyball', 'beach volleyball');
+  return sport && !p.name.toLowerCase().includes(sport) ? sport : '';
+}
+
 export const isLink = url => /^https?:\/\//.test(url || '');
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 export const distFromMe = p => (S.me && S.onCampus ? haversine(S.me, p.center) : null);
 export const walkLabel = m => `${walkMinutes(m)} min walk`;
 
 export function placeSub(p) {
-  if (p.kind === 'ground') return [GROUNDS[p.ground]?.label, p.sport].filter(Boolean).join(' · ');
+  if (p.kind === 'ground') return [GROUNDS[p.ground]?.label, sportLabel(p)].filter(Boolean).join(' · ');
   if (p.kind === 'building') return p.bldg ? `Building ${p.number.replace(/^0+/, '').replace(/-0$/, '')}` : 'Building';
   const cat = CATEGORIES[p.cat];
   const bits = [p.unnamed ? null : cat.one, p.host ? `in ${p.host.name}` : null].filter(Boolean);
@@ -29,7 +36,7 @@ export function placeBadge(p) {
   if (p.kind === 'poi') return { cls: 'poi', icon: CATEGORIES[p.cat].icon, color: CATEGORIES[p.cat].color };
   if (p.kind === 'ground') {
     const color = ['water', 'pool'].includes(p.ground) ? '#1c7ed6' : ['court', 'track'].includes(p.ground) ? '#a07b4a' : '#2b8a3e';
-    return { cls: 'poi', icon: GROUNDS[p.ground]?.icon || '🌳', color };
+    return { cls: 'poi', icon: SPORT_ICONS[p.sport] || GROUNDS[p.ground]?.icon || '🌳', color };
   }
   return { cls: p.kind, icon: p.bldg || '⌂', color: 'var(--accent)' };
 }
