@@ -38,8 +38,10 @@ Offline support is only active in the production build, so use `pnpm preview` to
 
 | Path | What |
 | --- | --- |
-| `index.html` | Page shell: map, search bar, bottom sheet, tab bar |
-| `src/` | App code (vanilla JS modules, MapLibre GL) |
+| `index.html` | Page shell. Vue mounts the app on `#root` |
+| `src/components/` | Vue components: the shell pieces, `views/` (one per sheet screen) and `rows/` |
+| `src/store/` | App state and actions |
+| `src/lib/` | Plain JS: campus data, map, walking graph, calendar parsing |
 | `public/campuses/<id>/` | One folder of data per campus (the "campus pack") |
 | `public/sw.js` | Service worker that makes the site work offline |
 | `scripts/` | Python scripts that build and refresh campus data |
@@ -58,13 +60,15 @@ Offline support is only active in the production build, so use `pnpm preview` to
 
 | I want to | Go to |
 | --- | --- |
-| Change how something looks | `src/style.css` |
-| Change a screen in the bottom sheet | `VIEWS` in `src/main.js` |
-| Add a button behaviour | `ACTIONS` in `src/main.js` |
-| Add a category chip | `src/categories.js` and `scripts/fetch_pois.py` |
+| Change how something looks | The component's `<style>` block, or `src/style.css` for shared pieces |
+| Change a screen in the bottom sheet | `src/components/views/` |
+| Add a button behaviour | A function in `src/store/navigation.js`, called from the component |
+| Add a category chip | `src/lib/categories.js` and `scripts/fetch_pois.py` |
 | Refresh floor and room data | `python3 scripts/fetch_rooms.py`, then `python3 scripts/align_rooms.py`, then `python3 scripts/room_status.py` |
-| Change map colours or layers | `src/mapview.js` (`PALETTE`) |
+| Change map colours or layers | `src/lib/mapview.js` (`PALETTE`) |
 | Refresh lawns, fields, courts and water | `python3 scripts/fetch_grounds.py` |
+| Refresh streets | `python3 scripts/fetch_roads.py` |
 | Fix a wrong building name or number | `OVERRIDES` in `scripts/build_pack.py`, then rebuild the pack |
 | Make an event location match a building | `aliases` in `public/campuses/calpoly/campus.json` |
 | Refresh events | `python3 scripts/fetch_events.py` |
+

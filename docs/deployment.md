@@ -46,4 +46,4 @@ Add PostGIS (self-hosted, or on Amazon RDS, which supports the PostGIS extension
 - Data edited by staff through an admin screen rather than through scripts
 - Indoor maps or room-level search, where the data gets large
 
-The path there keeps the app unchanged: load the campus pack files into PostGIS tables (`buildings`, `paths`, `entrances`, `pois`, `events`, each with a `campus_id` and a geometry column), and put a small API in front that returns the same JSON shapes described in [data.md](data.md). `src/campus.js` is the only file that fetches data, so it is the only file that would change.
+The path there keeps the app unchanged: load the campus pack files into PostGIS tables (`buildings`, `paths`, `entrances`, `pois`, `events`, each with a `campus_id` and a geometry column), and put a small API in front that returns the same JSON shapes described in [data.md](data.md). `src/lib/campus.js` is the only file that fetches data, so it is the only file that would change.

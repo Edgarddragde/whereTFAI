@@ -11,6 +11,7 @@ Each university is a folder under `public/campuses/<id>/`. The app loads whichev
 | `pois.json` | no | Parking, bike racks, bus stops, ATMs |
 | `rooms.json` | no | Floors and rooms per building |
 | `grounds.geojson` | no | Lawns, fields, courts, track, water, pools |
+| `roads.geojson` | no | Campus streets, drawn like walkways and used for walking routes |
 | `indoor/<code>.json` | no | Wall lines for each floor of one building |
 | `events.json` | no | The day's events |
 | `sample_schedule.ics` | no | Demo schedule for the "Try a sample" button |
@@ -59,7 +60,13 @@ Buildings without a name are drawn but cannot be selected or searched.
 [{ "id": "n123", "cat": "atm", "name": "Chase", "lon": -120.66, "lat": 35.30, "tags": { "operator": "Chase" } }]
 ```
 
-`cat` must be a key in `src/categories.js`. The categories are `parking`, `bike`, `transit` and `atm`. Food, coffee, restrooms, water, libraries and sights were removed on purpose; to add a category, add it to `CATEGORIES` in both `scripts/fetch_pois.py` and `src/categories.js` and re-run the script.
+`cat` must be a key in `src/lib/categories.js`. The categories are `parking`, `bike`, `transit` and `atm`. Food, coffee, restrooms, water, libraries and sights were removed on purpose; to add a category, add it to `CATEGORIES` in both `scripts/fetch_pois.py` and `src/lib/categories.js` and re-run the script.
+
+### roads.geojson
+
+LineString features, properties `id`, `kind` (`street`), `highway` and `name`. Drawn in the same style as walkways and added to the walking graph.
+
+Streets are OSM `highway` primary, secondary, tertiary, unclassified, residential and living_street, plus service and pedestrian roads that have a name. Parts of Perimeter Road are tagged service and parts of Via Carta pedestrian, so the named ones are needed to keep them in one piece. Unnamed service roads (parking aisles, driveways) are left out. Segments with neither end inside the campus boundary are dropped.
 
 ### grounds.geojson
 
@@ -85,7 +92,7 @@ How OpenStreetMap tags map to kinds (`classify` in `scripts/fetch_grounds.py`):
 | `water` | `natural=water` | blue |
 | `pool` | `leisure=swimming_pool` | brighter blue |
 
-Farmland, orchards, woods and scrub are left out on purpose. Colours are in `PALETTE` in `src/mapview.js`, one set for light mode and one for dark.
+Farmland, orchards, woods and scrub are left out on purpose. Colours are in `PALETTE` in `src/lib/mapview.js`, one set for light mode and one for dark.
 
 ### rooms.json
 
@@ -136,7 +143,7 @@ Levels that have been placed on the map also carry:
 | --- | --- |
 | `t` | Six numbers that turn a position on the plan page into map coordinates: `lon = t[0]*x + t[1]*y + t[2]`, `lat = t[3]*x + t[4]*y + t[5]`, where `x`, `y` are the page fractions stored on rooms |
 | `fit` | How the level was placed: `outline` (plan outline matched to the building footprint) or `stairs` (stacked on another floor using shared stairs and elevators) |
-| `walls` | Number of wall segments kept for this floor. The app only offers "Show rooms" when this is at least 30 (`MIN_WALLS` in `src/main.js` and `scripts/room_status.py`) |
+| `walls` | Number of wall segments kept for this floor. The app only offers "Show rooms" when this is at least 30 (`MIN_WALLS` in `src/store/state.js` and `scripts/room_status.py`) |
 | `unsure` | `true` when the building outline is symmetric, so the plan fits equally well turned around. The app shows a warning on these floors |
 
 A building that was tried also has `placement`: `{ "overlap": 0.91, "turn": 13.5, "ok": true }`. `overlap` is how much of the plan outline and the footprint coincide (0 to 1), `turn` the rotation in degrees, `ok` whether it passed the 0.55 threshold. `"scale": "estimated"` is added when the plan prints no scale and the size was taken from the footprint.
@@ -164,7 +171,7 @@ One file per placed building, named by building code. Loaded only when someone o
 
 Keys are plan page numbers, matching `page` in `rooms.json`. Each value is a flat list of wall segments, four integers per segment: `x0, y0, x1, y1` as page fractions times 10000. Apply the level's `t` to get map coordinates.
 
-How the app uses it (`src/campus.js`):
+How the app uses it (`src/lib/campus.js`):
 
 - `campus.facility(place)` returns the entry for a building. A building in a group with no main building on the map (the Sierra Madre and Yosemite towers) uses the group's plan
 - `campus.floorOf(place, room)` returns the floor label for a room number, from the plan if the room is listed, else from the numbering rule
@@ -191,9 +198,10 @@ Run these from the repository root:
 | Script | Does |
 | --- | --- |
 | `scripts/build_pack.py [campus] [source.geojson]` | Builds `map.geojson` from `data/raw/campus.enriched.geojson`: trims precision, cleans names, applies `OVERRIDES`, drops off-campus buildings, prints the bounds |
-| `scripts/fetch_pois.py [campus]` | Downloads points of interest inside the manifest bounds from OpenStreetMap and writes `pois.json` |
+| `scripts/fetch_pois.py [campus]` | Downloads points of interest inside the manifest bounds from OpenStreetMap, keeps only those inside the campus boundary (`data/raw/campus_boundary.json`), and writes `pois.json`. Without the boundary, apartment lots and bike racks in the streets around campus get in |
 | `scripts/fetch_events.py` | Downloads today's Cal Poly events and writes `events.json`. Leaves the file alone if the download fails |
 | `scripts/align_rooms.py` | Places the floor plans on the map: adds `t`, `fit`, `unsure` to `rooms.json` and writes `indoor/*.json`. Run after `fetch_rooms.py` (which resets placements). Needs `pip install pymupdf numpy scipy`. Takes a few minutes. Pass building codes to redo only some; `--debug DIR` writes an overlay image per floor for checking |
+| `scripts/fetch_roads.py [campus]` | Downloads streets (public roads plus named service and pedestrian roads) from OpenStreetMap, cuts them at the campus boundary, and writes `roads.geojson` |
 | `scripts/fetch_grounds.py [campus]` | Downloads lawns, fields, courts, the track, water and pools inside the manifest bounds from OpenStreetMap, keeps those that reach inside the campus boundary, and writes `grounds.geojson` |
 | `scripts/room_status.py` | Writes `docs/room-status.md`: every building's room data status and how each event in the current events file is placed. Run after `align_rooms.py` |
 | `scripts/fetch_rooms.py` | Downloads the official floor plan PDFs and facility spreadsheet, reads floors and rooms out of them, writes `rooms.json`. Needs `pip install pymupdf xlrd`. Downloads are cached in `data/raw/floorplans/` (about 60 MB, git-ignored). `--offline` re-runs from the cache |
