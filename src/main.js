@@ -1,10 +1,10 @@
 import './style.css';
-import { loadCampus } from './campus.js';
-import { createMapView } from './mapview.js';
+import { loadCampus } from './lib/campus.js';
+import { createMapView } from './lib/mapview.js';
 import { createSheet } from './sheet.js';
-import { parseSchedule } from './ics.js';
-import { CATEGORIES } from './categories.js';
-import { esc, fmtDist, walkMinutes, fmtClock, haversine, inBounds } from './geo.js';
+import { parseSchedule } from './lib/ics.js';
+import { CATEGORIES } from './lib/categories.js';
+import { esc, fmtDist, walkMinutes, fmtClock, haversine, inBounds } from './lib/geo.js';
 
 const $ = sel => document.querySelector(sel);
 const params = new URLSearchParams(location.search);
