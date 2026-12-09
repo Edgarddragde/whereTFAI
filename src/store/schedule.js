@@ -2,7 +2,7 @@ import { markRaw } from 'vue';
 import { S, campus, campusId, DAY_ORDER } from './state.js';
 import { toast } from './toast.js';
 import { parseSchedule } from '../lib/ics.js';
-import { routeThrough } from './navigation.js';
+import { routeThrough, classStop } from './navigation.js';
 
 const storeKey = () => `campusmap:ics:${campusId}`;
 
@@ -34,5 +34,5 @@ export function removeSchedule() {
 export const classesOn = day => S.classes.filter(c => c.days.includes(day)).sort((a, b) => a.startMin - b.startMin);
 
 export function walkDay() {
-  routeThrough(classesOn(S.day).filter(c => c.place).map(c => c.place));
+  routeThrough(classesOn(S.day).filter(c => c.place).map(classStop));
 }

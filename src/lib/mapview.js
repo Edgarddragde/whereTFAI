@@ -316,7 +316,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect, t
       const el = document.createElement('div');
       el.className = 'stop-mk';
       el.textContent = st.label;
-      return new maplibregl.Marker({ element: el }).setLngLat(st.coord).addTo(map);
+      return new maplibregl.Marker({ element: el, offset: st.offset || [0, 0] }).setLngLat(st.coord).addTo(map);
     });
   }
 

@@ -147,21 +147,42 @@ function openRoom(place, at, card) {
   if (at) { S.room = at.n; showFloor(at.page); }
 }
 
+const stopBase = p => p.place || p;
+
+export function classStop(c) {
+  const at = roomOnMap(c.place, c.room);
+  const room = String(c.room || '').replace(/^0+(?=\w)/, '');
+  return markRaw({
+    id: `${c.place.id}:${room}`, kind: 'room', name: `${c.place.name}${room ? ` · Room ${room}` : ''}`,
+    place: c.place, center: c.place.center, at, cls: c
+  });
+}
+
+export const stopCoord = p => p.at?.coord || coordOf(p);
+
 export function updateRoute({ fit = true } = {}) {
   S.stops = S.stops.filter(p => p.id !== 'me' || S.me);
-  const legs = S.stops.map((p, i) => (i === 0 ? null : campus.graph.route(coordOf(S.stops[i - 1]), coordOf(p))));
-  S.legs = legs;
-  const lines = legs.filter(Boolean).map(l => l.coords);
-  mv.setRoute(lines, S.stops.map((p, i) => ({ coord: coordOf(p), label: p.id === 'me' ? '' : String.fromCharCode(65 + i) })).filter(s => s.label));
+  S.legs = S.stops.map((p, i) => {
+    if (i === 0) return null;
+    const prev = S.stops[i - 1];
+    if (prev.id !== 'me' && stopBase(prev) === stopBase(p)) return { dist: 0, steps: 0, coords: [], same: true };
+    return campus.graph.route(coordOf(prev), coordOf(p));
+  });
   if (fit && S.stops.length) {
-    if (lines.length) mv.fit(lines.flat());
-    else mv.focus(coordOf(S.stops[0]));
+    const pts = S.legs.filter(Boolean).flatMap(l => l.coords).concat(S.stops.map(stopCoord));
+    if (pts.length > 1) mv.fit(pts);
+    else mv.focus(pts[0]);
   }
 }
 
 export function showRoute() {
   updateRoute();
   go('route', 'half');
+}
+
+export function openStop(p) {
+  if (p.cls) openClass(p.cls);
+  else pickPlace(p);
 }
 
 export function directionsTo(place) {
@@ -171,8 +192,8 @@ export function directionsTo(place) {
   if (S.stops.length === 1 && S.me && !S.onCampus) toast('You are off campus, so pick a starting building.');
 }
 
-export function routeThrough(places) {
-  S.stops = places.filter((p, i) => p !== places[i - 1]);
+export function routeThrough(stops) {
+  S.stops = stops.filter((p, i) => p.id !== stops[i - 1]?.id);
   showRoute();
 }
 

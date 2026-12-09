@@ -41,4 +41,4 @@ export const S = reactive({
   rev: 0
 });
 
-export const coordOf = p => (p.id === 'me' ? S.me : campus.target(p));
+export const coordOf = p => (p.id === 'me' ? S.me : campus.target(p.place || p));
