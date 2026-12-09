@@ -50,6 +50,7 @@ Offline support is only active in the production build, so use `pnpm preview` to
 
 - [Architecture](docs/architecture.md): how the app is put together and where to change things
 - [Campus data](docs/data.md): the campus pack format, the data scripts, adding a new university
+- [Room data status](docs/room-status.md): generated list of which buildings have usable room layouts and which do not, and how each current event is placed
 - [Deployment](docs/deployment.md): hosting, the daily events refresh, when a database is worth adding
 
 ## Common tasks
@@ -60,7 +61,7 @@ Offline support is only active in the production build, so use `pnpm preview` to
 | Change a screen in the bottom sheet | `VIEWS` in `src/main.js` |
 | Add a button behaviour | `ACTIONS` in `src/main.js` |
 | Add a category chip | `src/categories.js` and `scripts/fetch_pois.py` |
-| Refresh floor and room data | `python3 scripts/fetch_rooms.py`, then `python3 scripts/align_rooms.py` |
+| Refresh floor and room data | `python3 scripts/fetch_rooms.py`, then `python3 scripts/align_rooms.py`, then `python3 scripts/room_status.py` |
 | Change map colours or layers | `src/mapview.js` |
 | Fix a wrong building name or number | `OVERRIDES` in `scripts/build_pack.py`, then rebuild the pack |
 | Make an event location match a building | `aliases` in `public/campuses/calpoly/campus.json` |

@@ -108,7 +108,10 @@ Levels that have been placed on the map also carry:
 | --- | --- |
 | `t` | Six numbers that turn a position on the plan page into map coordinates: `lon = t[0]*x + t[1]*y + t[2]`, `lat = t[3]*x + t[4]*y + t[5]`, where `x`, `y` are the page fractions stored on rooms |
 | `fit` | How the level was placed: `outline` (plan outline matched to the building footprint) or `stairs` (stacked on another floor using shared stairs and elevators) |
+| `walls` | Number of wall segments kept for this floor. The app only offers "Show rooms" when this is at least 30 (`MIN_WALLS` in `src/main.js` and `scripts/room_status.py`) |
 | `unsure` | `true` when the building outline is symmetric, so the plan fits equally well turned around. The app shows a warning on these floors |
+
+A building that was tried also has `placement`: `{ "overlap": 0.91, "turn": 13.5, "ok": true }`. `overlap` is how much of the plan outline and the footprint coincide (0 to 1), `turn` the rotation in degrees, `ok` whether it passed the 0.55 threshold. `"scale": "estimated"` is added when the plan prints no scale and the size was taken from the footprint.
 
 Level fields: `label` is the page title from the plan (`Floor 2`, `Basement`, `Book Store Mezzanine`). `level` is the floor read from the room numbers (`"2"`, `"B1"`, `"M1"`) or `null` when the rooms do not follow the numbering standard. `page` is the PDF page. `scanned: true` marks a page that is an image with no readable text, so `rooms` is empty.
 
@@ -161,6 +164,7 @@ Run these from the repository root:
 | `scripts/fetch_pois.py [campus]` | Downloads points of interest inside the manifest bounds from OpenStreetMap and writes `pois.json` |
 | `scripts/fetch_events.py` | Downloads today's Cal Poly events and writes `events.json`. Leaves the file alone if the download fails |
 | `scripts/align_rooms.py` | Places the floor plans on the map: adds `t`, `fit`, `unsure` to `rooms.json` and writes `indoor/*.json`. Run after `fetch_rooms.py` (which resets placements). Needs `pip install pymupdf numpy scipy`. Takes a few minutes. Pass building codes to redo only some; `--debug DIR` writes an overlay image per floor for checking |
+| `scripts/room_status.py` | Writes `docs/room-status.md`: every building's room data status and how each event in the current events file is placed. Run after `align_rooms.py` |
 | `scripts/fetch_rooms.py` | Downloads the official floor plan PDFs and facility spreadsheet, reads floors and rooms out of them, writes `rooms.json`. Needs `pip install pymupdf xlrd`. Downloads are cached in `data/raw/floorplans/` (about 60 MB, git-ignored). `--offline` re-runs from the cache |
 
 Run these from `data/raw/` (they read and write files in the current folder):
@@ -192,9 +196,9 @@ The OpenStreetMap servers are sometimes down. `fetch_pois.py` retries across sev
 `scripts/align_rooms.py` does this without manual coordinates:
 
 1. The plan PDFs keep their CAD layers. The script takes the wall, door and window layers of a page and fills them in to get the building's outline as drawn
-2. The plan's scale is printed in its title block (`1"=35'`), so the outline's real size is known
+2. The plan's scale is printed in its title block (`1"=35'`), so the outline's real size is known. A few plans print none; for those the size is estimated from the footprint's area
 3. It tries every rotation and slides the outline over the building's footprint from the map, keeping the rotation and position with the most overlap
-4. Other floors of the same building reuse that rotation. Where two floors share stairs or elevators (`S101` and `S201`), the floor is stacked using those; otherwise its own outline is matched
+4. Other floors of the same building reuse that rotation. Where two floors share stairs or elevators (`S101` and `S201`), the floor is stacked using those, as long as the result lands at least 80% inside the footprint; otherwise its own outline is matched
 5. A building is only placed if the overlap is at least 55%
 
 Check the result with `--debug DIR`: each image shows the plan in red over the footprint in blue.
@@ -229,10 +233,7 @@ Building numbers and events are optional. Without them search works by name only
 - `data/raw/new_calpoly_buildings.geojson` is not used by anything and its coordinates are not at Cal Poly
 - Room data covers the 139 buildings with a published floor plan. 22 of the 402 plan pages are scans with no readable text, so those floors have no room list
 - Rooms have a number, an approximate area and a position. They have no name, use or department
-- 70 buildings (208 floors, about 11,800 rooms) are placed on the map. The rest have no plan, no number on the map, or did not match
-- Not placed although they have plans and a footprint: `001-0` Administration, `007-0`, `009-0`, `020-0` Engineering East, `042-0` Mott, `072-0`, `170-B`
-- Placed but worth a visual check (low overlap or only some floors): `005-0`, `047-0`, `048-0`, `186-0`, `197-0`
-- 37 floors in 16 buildings are marked `unsure` (possibly turned around), including `035-0` Kennedy Library and `022-0` English
+- Which buildings are placed, partly placed, possibly turned around, unplaced or unreadable is tracked in [room-status.md](room-status.md). That file is generated; do not edit it
 - Rooms are drawn as wall lines and number labels, not as tappable shapes. The plans do not contain room outlines as closed shapes
 - The university also publishes one AutoCAD file per floor for 315 buildings. The script only uses that list for floor counts. Reading the drawings themselves would give room outlines
 - Some map buildings carry a wrong building number from the automatic name matching (for example `Cal Poly University Store`, `Dairy Products Technology Center`, `Hay Storage Barn`). They show another building's floors until corrected in `OVERRIDES`

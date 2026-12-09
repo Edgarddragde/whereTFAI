@@ -68,11 +68,13 @@ Lookups: `byId`, `byBldg` (building number, preferring the main structure such a
 
 `rooms.json` is optional and loads after the map is ready (`campus.loadRooms()`), then the sheet re-renders. The place view shows floor count, opening year, one row per floor with its room range, and a link to the official plan. Event and class rows show the floor next to the room number. The data format is in [data.md](data.md#roomsjson).
 
-Showing a floor (`showFloor` in `main.js`): floors that are placed on the map have a "Show rooms" row. Tapping it loads that building's wall file through `campus.indoor(place)` and hands the lines and room points to `mapview.setIndoor`. The map then hides the building's 3D block (a filter on the `campus-buildings` layer), draws a flat floor (`indoor-floor`), the walls (`indoor-walls`) and room numbers (`indoor-rooms`). "Back to 3D" calls `setIndoor(null)`. `S.floor` holds the plan page being shown and `S.room` a room to highlight.
+Showing a floor (`showFloor` in `main.js`): floors that are placed on the map and have at least `MIN_WALLS` wall segments get a "Show rooms" row. Other floors are listed with "No layout". When two map buildings share a code, the plan belongs to only one of them: `campus.indoor` checks that the walls fall inside the building's own outline and otherwise marks the place `noIndoor`, so its rows switch to "No layout" and a toast explains. Tapping it loads that building's wall file through `campus.indoor(place)` and hands the lines and room points to `mapview.setIndoor`. The map then hides the building's 3D block (a filter on the `campus-buildings` layer), draws a flat floor (`indoor-floor`), the walls (`indoor-walls`) and room numbers (`indoor-rooms`). "Back to 3D" calls `setIndoor(null)`. `S.floor` holds the plan page being shown and `S.room` a room to highlight.
 
 ## Events on the map
 
-After `rooms.json` loads, `placeEvents()` gives every event a coordinate: its room if that floor is placed, else the building centre. The Events tab shows one pin per event labelled with its start time. Events at the same spot fan out in a small circle instead of stacking.
+Every event in the file is always in the Events list, whether or not it can be put on the map. Events with no matching building open their link instead.
+
+After `rooms.json` loads, `placeEvents()` gives every event that has a building a coordinate: its room if that floor has a layout, else the building centre. The event card says which of the two happened. The Events tab shows one pin per event labelled with its start time. Events at the same spot fan out in a small circle instead of stacking.
 
 Opening an event (`openEvent`) opens its building with an event card on top. If the room is known the building opens on that floor with the room pinned. While a building is open, only its own events are pinned, and with a floor showing, only the events on that floor.
 

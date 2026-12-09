@@ -12,6 +12,7 @@ const campusId = params.get('campus') || 'calpoly';
 const DAY_LABELS = { MO: 'Mon', TU: 'Tue', WE: 'Wed', TH: 'Thu', FR: 'Fri', SA: 'Sat', SU: 'Sun' };
 const DAY_ORDER = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 const PASSING_MIN = 10;
+const MIN_WALLS = 30;
 
 let campus, mv, sheet;
 
@@ -88,8 +89,8 @@ function placeEvents() {
   for (const e of campus.events) {
     if (!e.place) continue;
     const at = e.room ? campus.roomPoint(e.place, e.room) : null;
-    e.roomAt = at;
-    e.coord = at?.coord || e.place.center;
+    e.roomAt = at && (campus.facility(e.place).levels.find(l => l.page === at.page).walls || 0) >= MIN_WALLS ? at : null;
+    e.coord = e.roomAt?.coord || e.place.center;
   }
 }
 
@@ -107,7 +108,13 @@ async function showFloor(page, { fit = true } = {}) {
   const levels = await campus.indoor(place);
   if (S.place !== place) return;
   const level = levels?.find(l => l.page === page);
-  if (!level) { S.floor = null; mv.setIndoor(null); render(); return; }
+  if (!level) {
+    S.floor = null;
+    mv.setIndoor(null);
+    render();
+    toast('No room layout is available for this building.');
+    return;
+  }
   S.floor = page;
   const pinned = S.room && level.rooms.find(r => r.n === S.room);
   mv.setIndoor({
@@ -187,11 +194,11 @@ function floorsHtml(fac) {
   if (!fac?.levels.length) return '';
   const rows = fac.levels.map(l => {
     const rooms = l.rooms.filter(r => !r.kind);
-    const detail = l.scanned ? 'Room list not available' : `${rooms.length} room${rooms.length === 1 ? '' : 's'}${rooms.length > 1 ? ` · ${rooms[0].n} to ${rooms[rooms.length - 1].n}` : ''}`;
+    const detail = l.scanned || rooms.length < 2 ? 'Room numbers not available' : `${rooms.length} rooms · ${rooms[0].n} to ${rooms[rooms.length - 1].n}`;
     const main = `<span class="row-main"><b>${esc(l.label)}</b><small>${esc(detail)}</small></span>`;
-    if (!l.t) return `<div class="row">${main}</div>`;
+    if (!l.t || (l.walls || 0) < MIN_WALLS || S.place?.noIndoor) return `<div class="row">${main}<span class="row-meta">No layout</span></div>`;
     const on = S.floor === l.page;
-    return `<button class="row floor ${on ? 'on' : ''}" data-act="floor" data-page="${l.page}">${main}<span class="row-meta">${on ? 'Showing' : 'Show rooms'}</span></button>`;
+    return `<button class="row floor ${on ? 'on' : ''}" data-act="floor" data-page="${l.page}">${main}<span class="row-meta">${on ? 'Showing' : rooms.length < 2 ? 'Show layout' : 'Show rooms'}</span></button>`;
   }).join('');
   const plan = /^https:\/\//.test(fac.plan || '') ? `<a class="row" href="${esc(fac.plan)}" target="_blank" rel="noopener"><span class="row-main"><b>Floor plan</b><small>Official PDF</small></span><span class="row-meta">↗</span></a>` : '';
   const back = S.floor != null ? `<button class="link" data-act="floor-off">Back to 3D</button>` : '';
@@ -201,7 +208,7 @@ function floorsHtml(fac) {
 
 function eventCard(e) {
   if (!e) return '';
-  const where = e.roomAt ? `Room ${e.roomAt.n} · ${e.roomAt.label}` : e.room ? `Room ${String(e.room).replace(/^0+/, '')}` : '';
+  const where = e.roomAt ? `Room ${e.roomAt.n} · ${e.roomAt.label}` : e.room ? `Room ${String(e.room).replace(/^0+/, '')} · room not on the map, showing the building` : 'Showing the building';
   const link = /^https?:\/\//.test(e.link) ? `<a class="link" href="${esc(e.link)}" target="_blank" rel="noopener">Details ↗</a>` : '';
   return `<div class="event-card"><span class="time">${fmtClock(e.startMin)}</span><span class="row-main"><b>${esc(e.title)}</b><small>${esc(where)}</small></span>${link}</div>`;
 }
@@ -363,7 +370,7 @@ const VIEWS = {
     const mapped = campus.events.filter(e => e.place).length;
     return {
       title: `Events · ${eventsLabel()}`,
-      sub: campus.events.length ? `${campus.events.length} events · ${mapped} on the map` : '',
+      sub: campus.events.length ? `${campus.events.length} events · ${mapped} on the map${campus.events.length > mapped ? ` · ${campus.events.length - mapped} list only` : ''}` : '',
       html: campus.events.map(eventRow).join('') || `<p class="empty">No events listed.</p>`
     };
   },

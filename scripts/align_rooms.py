@@ -121,6 +121,19 @@ def building_layers(lines):
     return rest, rest
 
 
+def poly_area(polys):
+    return sum(abs(float(np.sum(p[:-1, 0] * p[1:, 1] - p[1:, 0] * p[:-1, 1]))) / 2 for p in polys)
+
+
+def guess_scale(page, lines, polys):
+    """For plans with no printed scale: the scale that makes the drawing as big as the footprint."""
+    masks = silhouette(page, lines)
+    if not masks:
+        return None
+    area_pt = masks[0].sum() / ZOOM ** 2
+    return math.sqrt(poly_area(polys) / area_pt) if area_pt else None
+
+
 def silhouette(page, lines):
     """Filled outline of the building as a boolean image at ZOOM px per point."""
     W, H = page.rect.width, page.rect.height
@@ -314,6 +327,25 @@ def stack_shift(ref_level, level):
     return float(med[0]), float(med[1])
 
 
+def inside_fraction(mask, t, rings):
+    """Share of the plan outline that lands inside the map footprint under transform t."""
+    ys, xs = np.nonzero(mask)
+    step = max(1, len(xs) // 4000)
+    u, v = xs[::step] / mask.shape[1], ys[::step] / mask.shape[0]
+    lon = t[0] * u + t[1] * v + t[2]
+    lat = t[3] * u + t[4] * v + t[5]
+    hit = np.zeros(len(u), bool)
+    for ring in rings:
+        r = np.array(ring)
+        inside = np.zeros(len(u), bool)
+        for (a, b), (c, d) in zip(r[:-1], r[1:]):
+            if b == d:
+                continue
+            inside ^= ((b > lat) != (d > lat)) & (lon < (c - a) * (lat - b) / (d - b) + a)
+        hit |= inside
+    return float(hit.mean()) if len(u) else 0.0
+
+
 # ---------- debug ----------
 
 def debug_image(path, page, t, rings):
@@ -376,16 +408,29 @@ def main():
         doc = pymupdf.open(pdfs[key])
         levels = [l for l in b["levels"] if not l.get("scanned")]
         for l in b["levels"]:
-            l.pop("t", None); l.pop("fit", None); l.pop("unsure", None)
+            l.pop("t", None); l.pop("fit", None); l.pop("unsure", None); l.pop("walls", None)
+        b.pop("placement", None)
         fits, lines = {}, {}
-        scale = None
+        scale = next((v for v in (plan_scale(doc[l["page"] - 1]) for l in levels) if v), None)
+        guessed = scale is None
         for l in levels:
             page = doc[l["page"] - 1]
+            lines[l["page"]] = page_lines(page)
             s = plan_scale(page) or scale
             if not s:
+                # No scale printed anywhere: size the biggest floor to the footprint, then reuse it.
+                best = None
+                for other in levels:
+                    op = doc[other["page"] - 1]
+                    g = guess_scale(op, page_lines(op), polys)
+                    if g:
+                        for factor in (0.92, 1.0, 1.08):
+                            fit = align_page(op, page_lines(op), polys, g * factor)
+                            if fit and (best is None or fit["iou"] > best[0]):
+                                best = (fit["iou"], g * factor)
+                scale = s = best[1] if best else None
+            if not s:
                 continue
-            scale = scale or s
-            lines[l["page"]] = page_lines(page)
             fits[l["page"]] = (s, align_page(page, lines[l["page"]], polys, s))
         fits = {p: v for p, v in fits.items() if v[1]}
         if not fits:
@@ -393,6 +438,9 @@ def main():
         tried += 1
         ref_page = max(fits, key=lambda p: fits[p][1]["iou"])
         ref_s, ref_fit = fits[ref_page]
+        b["placement"] = {"overlap": round(ref_fit["iou"], 2), "turn": round(ref_fit["angle"], 1), "ok": ref_fit["iou"] >= MIN_FIT}
+        if guessed:
+            b["placement"]["scale"] = "estimated"
         if ref_fit["iou"] < MIN_FIT:
             print(f"{key}: no confident placement (best overlap {ref_fit['iou']:.2f})")
             if debug:
@@ -411,12 +459,15 @@ def main():
                 t, how = ref_t, "outline"
             else:
                 shift = stack_shift(ref_level, l) if abs(s - ref_s) < 1e-9 else None
+                t = None
                 if shift:
                     # same sheet layout moved by (du, dv): reuse the reference transform
                     a, b2, c, d, e, f = ref_t
                     t = [a, b2, c + a * shift[0] + b2 * shift[1], d, e, f + d * shift[0] + e * shift[1]]
                     how = "stairs"
-                else:
+                    if inside_fraction(fit["mask"], t, feet[key]) < 0.8:
+                        t = None   # stairs matched the wrong pair: fall back to the outline
+                if t is None:
                     fit = align_page(page, lines[l["page"]], polys, s, angle_hint=ref_fit["angle"])
                     if not fit or fit["cover"] < 0.8:
                         notes.append(f"{l['label']} skipped")
@@ -426,7 +477,8 @@ def main():
             l["fit"] = how
             if ref_fit["unsure"]:
                 l["unsure"] = True
-            walls[str(l["page"])] = wall_segments(page, lines[l["page"]], fits[l["page"]][1]["mask"], s)
+            walls[str(l["page"])] = wall_segments(page, lines[l["page"]], fit["mask"], s)
+            l["walls"] = len(walls[str(l["page"])]) // 4
             if debug:
                 debug_image(str(debug / f"{key}_p{l['page']}.png"), page, t, feet[key])
         (INDOOR / f"{key}.json").write_text(json.dumps({"levels": walls}, separators=(",", ":")))

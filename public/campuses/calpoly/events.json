@@ -188,11 +188,11 @@
 "start": "18:00",
 "online": false,
 "location_raw": "Science 052 -0E46",
-"building_name": "Science 052 -0E46",
-"building_id": null,
-"bldg": "",
-"room": null,
-"room_description": null,
+"building_name": "Science",
+"building_id": "052",
+"bldg": "52",
+"room": "0E46",
+"room_description": "",
 "link": "https://now.calpoly.edu/event/13013504"
 },
 {
@@ -260,11 +260,11 @@
 "start": "18:30",
 "online": false,
 "location_raw": "Construction Innovations Center 186 -C200",
-"building_name": "Construction Innovations Center 186 -C200",
-"building_id": null,
-"bldg": "",
-"room": null,
-"room_description": null,
+"building_name": "Construction Innovations Center",
+"building_id": "186",
+"bldg": "186",
+"room": "C200",
+"room_description": "",
 "link": "https://now.calpoly.edu/event/13016815"
 },
 {

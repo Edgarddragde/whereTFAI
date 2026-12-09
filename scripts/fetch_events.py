@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "public" / "campuses" / "calpoly" / "events.json"
 
 def parse_location(location):
-    pattern = r"^(.*?)\s+(\d{3}[A-Za-z]?)\s*-\s*(\d{4})(.*)$"
+    pattern = r"^(.*?)\s+(\d{3}[A-Za-z]?)\s*-\s*([0-9A-Za-z]{4})\b(.*)$"
     m = re.match(pattern, location.strip())
     if m:
         return {

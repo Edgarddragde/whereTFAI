@@ -48,7 +48,7 @@ export async function loadCampus(id) {
       place = {
         id: `b${p.id}`, kind: 'building', name, bldg: p.bldg || '', number: p.number || '',
         center: centroid(ring), ring, area, h: p.h || 8,
-        featureIds: [], entrances: [], search: norm(name)
+        featureIds: [], rings: [], entrances: [], search: norm(name)
       };
       byName.set(key, place);
       places.push(place);
@@ -57,6 +57,7 @@ export async function loadCampus(id) {
       Object.assign(place, { center: centroid(ring), ring, area, h: p.h || 8 });
     }
     place.featureIds.push(p.id);
+    place.rings.push(ring);
     if (entrances.has(p.id)) place.entrances.push(...entrances.get(p.id));
     byFeature.set(p.id, place);
   }
@@ -189,7 +190,7 @@ export async function loadCampus(id) {
     return null;
   }
 
-  function buildLevel(l, seg) {
+  function buildLevel(l, seg, place) {
     const lines = [];
     let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
     for (let i = 0; i + 3 < seg.length; i += 4) {
@@ -202,20 +203,26 @@ export async function loadCampus(id) {
     const pad = 0.00003;
     const rooms = l.rooms.filter(r => r.x != null)
       .map(r => ({ n: r.n, kind: r.kind || '', coord: project(l.t, r.x, r.y) }))
-      .filter(r => r.coord[0] > w - pad && r.coord[0] < e + pad && r.coord[1] > s - pad && r.coord[1] < n + pad);
+      .filter(r => r.coord[0] > w - pad && r.coord[0] < e + pad && r.coord[1] > s - pad && r.coord[1] < n + pad)
+      .filter(r => place.rings.some(ring => pointInRing(r.coord, ring)));
     return { page: l.page, label: l.label, unsure: !!l.unsure, lines, rooms };
   }
 
   const indoorCache = new Map();
   async function indoor(place) {
     const fac = facility(place);
-    const levels = fac?.levels.filter(l => l.t) || [];
+    const levels = fac?.levels.filter(l => l.t && l.walls) || [];
     if (!levels.length || !manifest.indoor) return null;
-    if (!indoorCache.has(fac.code)) {
+    if (!indoorCache.has(place.id)) {
       const raw = await getJSON(`${base}${manifest.indoor}${fac.code}.json`).catch(() => null);
-      indoorCache.set(fac.code, raw ? levels.map(l => buildLevel(l, raw.levels[l.page] || [])) : null);
+      const built = raw ? levels.map(l => buildLevel(l, raw.levels[l.page] || [], place)) : null;
+      const ends = built ? built.flatMap(l => l.lines.filter((_, i) => i % 5 === 0).map(s => s[0])) : [];
+      const inside = ends.filter(c => place.rings.some(ring => pointInRing(c, ring))).length;
+      const belongs = ends.length && inside / ends.length > 0.3;
+      if (!belongs) place.noIndoor = true;
+      indoorCache.set(place.id, belongs ? built : null);
     }
-    return indoorCache.get(fac.code);
+    return indoorCache.get(place.id);
   }
 
   function floorOf(place, room) {
