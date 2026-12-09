@@ -24,7 +24,7 @@ export const S = reactive({
   place: null,
   floor: null,
   room: null,
-  event: null,
+  card: null,
   cat: null,
   query: '',
   pick: false,

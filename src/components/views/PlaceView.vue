@@ -33,7 +33,7 @@ const canAdd = computed(() => S.stops.length && !S.stops.includes(p));
 
 <template>
   <SheetPanel :title="p.name" :sub="placeSub(p)" closable>
-    <EventCard v-if="S.event" :event="S.event" />
+    <EventCard v-if="S.card" :event="S.card" />
 
     <div class="actions">
       <button class="btn primary" @click="directionsTo(p)">Directions</button>

@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import SheetPanel from '../SheetPanel.vue';
 import { S, campus, DAY_LABELS, DAY_ORDER } from '../../store/state.js';
-import { pickPlace } from '../../store/navigation.js';
+import { openClass } from '../../store/navigation.js';
 import { setSchedule, loadSampleSchedule, removeSchedule, classesOn, walkDay } from '../../store/schedule.js';
 import { roomLabel, plural } from '../../store/display.js';
 import { fmtClock, fmtDist, walkMinutes } from '../../lib/geo.js';
@@ -47,7 +47,7 @@ async function onFile(ev) {
     </div>
     <template v-for="({ c, walk, where }, i) in items" :key="i">
       <div v-if="walk" class="walk" :class="{ tight: walk.tight }">{{ walk.text }}</div>
-      <button class="row" :disabled="!c.place" @click="pickPlace(c.place)">
+      <button class="row" :disabled="!c.place" @click="openClass(c)">
         <span class="time">{{ fmtClock(c.startMin) }}</span>
         <span class="row-main"><b>{{ c.code }}{{ c.title ? ` · ${c.title}` : '' }}</b><small>{{ where }}</small></span>
       </button>

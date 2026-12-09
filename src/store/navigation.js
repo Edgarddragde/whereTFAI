@@ -1,3 +1,4 @@
+import { markRaw } from 'vue';
 import { S, ME, MIN_WALLS, campus, mv, ui, coordOf } from './state.js';
 import { setSnap } from './sheet.js';
 import { toast } from './toast.js';
@@ -15,11 +16,15 @@ export function clearSearch() {
   ui.searchEl?.blur();
 }
 
+export function roomOnMap(place, room) {
+  const at = room ? campus.roomPoint(place, room) : null;
+  return at && (campus.facility(place).levels.find(l => l.page === at.page).walls || 0) >= MIN_WALLS ? at : null;
+}
+
 export function placeEvents() {
   for (const e of campus.events) {
     if (!e.place) continue;
-    const at = e.room ? campus.roomPoint(e.place, e.room) : null;
-    e.roomAt = at && (campus.facility(e.place).levels.find(l => l.page === at.page).walls || 0) >= MIN_WALLS ? at : null;
+    e.roomAt = roomOnMap(e.place, e.room);
     e.coord = e.roomAt?.coord || e.place.center;
   }
   S.rev++;
@@ -29,7 +34,7 @@ function leavePlace() {
   S.place = null;
   S.floor = null;
   S.room = null;
-  S.event = null;
+  S.card = null;
   mv.select(null);
   mv.setIndoor(null);
 }
@@ -40,7 +45,7 @@ export function openPlace(place, { fly = true } = {}) {
   if (S.place !== place) mv.setIndoor(null);
   S.floor = null;
   S.room = null;
-  S.event = null;
+  S.card = null;
   S.place = place;
   S.pick = false;
   clearSearch();
@@ -125,9 +130,21 @@ export function hideFloor() {
 
 export function openEvent(e) {
   if (!e.place) { if (isLink(e.link)) window.open(e.link, '_blank', 'noopener'); return; }
-  openPlace(e.place, { fly: !e.roomAt });
-  S.event = e;
-  if (e.roomAt) { S.room = e.roomAt.n; showFloor(e.roomAt.page); }
+  openRoom(e.place, e.roomAt, e);
+}
+
+export function openClass(c) {
+  if (!c.place) return;
+  const at = roomOnMap(c.place, c.room);
+  openRoom(c.place, at, markRaw({
+    title: `${c.code}${c.title ? ` · ${c.title}` : ''}`, startMin: c.startMin, room: c.room, roomAt: at, link: ''
+  }));
+}
+
+function openRoom(place, at, card) {
+  openPlace(place, { fly: !at });
+  S.card = card;
+  if (at) { S.room = at.n; showFloor(at.page); }
 }
 
 export function updateRoute({ fit = true } = {}) {
