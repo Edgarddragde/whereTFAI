@@ -72,3 +72,66 @@ Offline support is only active in the production build, so use `pnpm preview` to
 | Make an event location match a building | `aliases` in `public/campuses/calpoly/campus.json` |
 | Refresh events | `python3 scripts/fetch_events.py` |
 
+## Contributing
+
+### 1. Get the code
+
+Fork [the repository](https://github.com/Edgarddragde/whereTFAI) on GitHub and clone your fork, or clone it directly if you have write access:
+
+```bash
+git clone https://github.com/<you>/whereTFAI.git
+cd whereTFAI
+pnpm install
+pnpm dev
+```
+
+The data scripts need Python 3.10+ and nothing else.
+
+### 2. Learn the layout
+
+Read [Architecture](docs/architecture.md) first. The short version:
+
+- `src/lib/` is plain JS and knows nothing about Vue
+- `src/store/` holds the state and every action that changes it
+- `src/components/` only reads state and calls store functions; screens are in `views/`, small reusable pieces in `rows/`
+
+Source files have no comments by convention. Explanations go in `docs/`, so if your change alters how something works, update the doc that describes it in the same pull request.
+
+### 3. Make a branch
+
+Always branch from an up-to-date `main`, named `feature-<new-feature>`:
+
+```bash
+git checkout main
+git pull
+git checkout -b feature-<new-feature>
+```
+
+Use short, lowercase, hyphenated names, for example `feature-bus-times` or `feature-floor-search`. Never commit to `main` directly; it deploys on every push.
+
+### 4. Commit small
+
+Keep every commit concise and minimal:
+
+- **At most 4 directories** with changes in one commit
+- **At most 5 files** in one commit
+- One section (a component, a feature, a data refresh) at a time. No big sudden changes; even a migration to a new library or service goes in one component at a time
+- When a section needs more than one commit, number them: `#1`, `#2`, … and mark the last one `#done`. The app must build at every `#done`; commits in between may not
+- Message: `<Section> #n: <what changed>`, one short line in the imperative, for example `Class rooms #done: Open classes on their room`. Add a body only when the reason is not obvious
+
+Check before you commit:
+
+```bash
+git diff --cached --stat                                    # files in this commit
+git diff --cached --name-only | xargs -n1 dirname | sort -u # directories in this commit
+```
+
+If either list is too long, unstage some files (`git restore --staged <file>`) and commit them separately.
+
+### 5. Test and open a pull request
+
+```bash
+pnpm build
+```
+
+Then run through the flows in [Testing by hand](docs/architecture.md#testing-by-hand) that your change touches, in light and dark mode at phone size (390x844). Push your branch and open a pull request against `main` with a short description of what changed and how you checked it. Add a screenshot for anything visual.
