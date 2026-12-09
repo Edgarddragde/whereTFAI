@@ -63,6 +63,7 @@ def main():
 
     today = datetime.now().date()
     dt_re = re.compile(r'class="dt-start dtstart" datetime="([^"]+)"')
+    end_re = re.compile(r'class="dt-end dtend" datetime="([^"]+)"')
     events = []
     for it in items:
         title = it.findtext("title") or ""
@@ -90,10 +91,23 @@ def main():
         if start.date() != today:
             continue
 
+        # End time: an event that runs past midnight ends at 23:59 for today's purposes.
+        end = None
+        m = end_re.search(desc)
+        if m:
+            try:
+                end = datetime.fromisoformat(m.group(1))
+            except ValueError:
+                end = None
+        end_str = None
+        if end:
+            end_str = end.strftime("%H:%M") if end.date() == start.date() else "23:59"
+
         p = parse_location(loc)
         events.append({
             "title": title.strip(),
             "start": start.strftime("%H:%M"),
+            "end": end_str,
             "online": is_online(loc),
             "location_raw": loc.strip(),
             "building_name": p["building_name"],

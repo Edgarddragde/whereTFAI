@@ -248,11 +248,27 @@ function row(p, extra = '') {
   </button>`;
 }
 
+const localDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function eventState(e) {
+  const today = localDate(new Date());
+  if (!campus.eventsDate || campus.eventsDate > today) return 'upcoming';
+  if (campus.eventsDate < today) return 'past';
+  const now = new Date().getHours() * 60 + new Date().getMinutes();
+  return now >= e.endMin ? 'past' : now >= e.startMin ? 'live' : 'upcoming';
+}
+
+const currentEvents = () => campus.events.filter(e => eventState(e) !== 'past');
+
+function eventTime(e) {
+  return `<span class="time">${fmtClock(e.startMin)}${eventState(e) === 'live' ? '<i class="live">Live</i>' : ''}</span>`;
+}
+
 function eventRow(e) {
   const where = e.online ? 'Online' : e.place ? `${e.place.name}${roomLabel(e.place, e.room)}` : (e.building_name || '').trim() || 'Location TBA';
   const attrs = `data-act="event" data-id="${e.id}"`;
   return `<button class="row" ${attrs}>
-    <span class="time">${fmtClock(e.startMin)}</span>
+    ${eventTime(e)}
     <span class="row-main"><b>${esc(e.title)}</b><small>${esc(where)}</small></span>
     ${e.place ? '' : '<span class="row-meta">↗</span>'}
   </button>`;
@@ -269,8 +285,7 @@ const VIEWS = {
   explore() {
     const man = campus.manifest;
     const featured = (man.featured || []).map(n => campus.byBldg.get(String(n))).filter(Boolean);
-    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-    const upcoming = campus.events.filter(e => e.startMin >= nowMin - 30 || eventsLabel() !== 'Today').slice(0, 3);
+    const upcoming = currentEvents().slice(0, 3);
     let nearby = '';
     if (S.me && S.onCampus) {
       const near = campus.places.map(p => [haversine(S.me, p.center), p]).sort((a, b) => a[0] - b[0]).slice(0, 4);
@@ -334,7 +349,7 @@ const VIEWS = {
     if (t.level != null && p.kind === 'poi') facts.push(`Floor ${Number(t.level) + 1 || t.level}`);
     if (t.wheelchair === 'yes') facts.push('♿ Wheelchair accessible');
     const inside = p.kind === 'building' ? campus.poisIn(p).filter(x => !x.unnamed) : [];
-    const events = p.kind === 'building' ? campus.eventsAt(p) : [];
+    const events = p.kind === 'building' ? campus.eventsAt(p).filter(e => eventState(e) !== 'past') : [];
     return {
       title: p.name,
       sub: placeSub(p),
@@ -348,7 +363,7 @@ const VIEWS = {
         </div>
         ${facts.length ? `<ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
         ${p.host ? `<h3>Located in</h3>${row(p.host)}` : ''}
-        ${events.length ? `<h3>Events here ${eventsLabel() === 'Today' ? 'today' : ''}</h3>${events.map(e => `<a class="row" href="${esc(e.link)}" target="_blank" rel="noopener"><span class="time">${fmtClock(e.startMin)}</span><span class="row-main"><b>${esc(e.title)}</b><small>${e.room ? `Room ${esc(e.room.replace(/^0+/, ''))}` : 'Details'}</small></span><span class="row-meta">↗</span></a>`).join('')}` : ''}
+        ${events.length ? `<h3>Events here ${eventsLabel() === 'Today' ? 'today' : ''}</h3>${events.map(e => `<a class="row" href="${esc(e.link)}" target="_blank" rel="noopener">${eventTime(e)}<span class="row-main"><b>${esc(e.title)}</b><small>${e.room ? `Room ${esc(e.room.replace(/^0+/, ''))}` : 'Details'}</small></span><span class="row-meta">↗</span></a>`).join('')}` : ''}
         ${floorsHtml(fac)}
         ${inside.length ? `<h3>Inside</h3>${inside.map(x => row(x, CATEGORIES[x.cat].one)).join('')}` : ''}`
     };
@@ -381,11 +396,13 @@ const VIEWS = {
   },
 
   events() {
-    const mapped = campus.events.filter(e => e.place).length;
+    const list = currentEvents();
+    const mapped = list.filter(e => e.place).length;
+    const live = list.filter(e => eventState(e) === 'live').length;
     return {
       title: `Events · ${eventsLabel()}`,
-      sub: campus.events.length ? `${campus.events.length} events · ${mapped} on the map${campus.events.length > mapped ? ` · ${campus.events.length - mapped} list only` : ''}` : '',
-      html: campus.events.map(eventRow).join('') || `<p class="empty">No events listed.</p>`
+      sub: list.length ? `${list.length} event${list.length === 1 ? '' : 's'}${live ? ` · ${live} live now` : ''} · ${mapped} on the map${list.length > mapped ? ` · ${list.length - mapped} list only` : ''}` : '',
+      html: list.map(eventRow).join('') || `<p class="empty">${campus.events.length ? 'No more events today.' : 'No events listed.'}</p>`
     };
   },
 
@@ -451,7 +468,7 @@ function eventMarkers(events) {
     const a = (i / n) * Math.PI * 2 - Math.PI / 2;
     const r = n > 1 ? 14 + n * 2 : 0;
     return {
-      coord: e.coord, offset: [Math.cos(a) * r, Math.sin(a) * r], className: 'event',
+      coord: e.coord, offset: [Math.cos(a) * r, Math.sin(a) * r], className: eventState(e) === 'live' ? 'event live' : 'event',
       html: esc(fmtClock(e.startMin).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p')),
       label: `${fmtClock(e.startMin)} ${e.title}`, onClick: () => openEvent(e)
     };
@@ -461,14 +478,14 @@ function eventMarkers(events) {
 function syncMarkers() {
   if (!mv) return;
   if (S.view === 'place' && S.place) {
-    const here = campus.events.filter(e => e.place === S.place && e.coord && (S.floor == null || e.roomAt?.page === S.floor));
+    const here = currentEvents().filter(e => e.place === S.place && e.coord && (S.floor == null || e.roomAt?.page === S.floor));
     mv.setMarkers(eventMarkers(here));
   } else if (S.cat) {
     const cat = CATEGORIES[S.cat];
     const list = campus.pois.filter(p => p.cat === S.cat).concat(campus.places.filter(p => p.cats?.includes(S.cat)));
     mv.setMarkers(list.map(p => ({ coord: p.center, html: cat.icon, color: cat.color, label: p.name, onClick: () => openPlace(p) })));
   } else if (S.tab === 'events' && S.view === 'events') {
-    mv.setMarkers(eventMarkers(campus.events.filter(e => e.place && e.coord)));
+    mv.setMarkers(eventMarkers(currentEvents().filter(e => e.place && e.coord)));
   } else mv.setMarkers([]);
 }
 
@@ -667,5 +684,15 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 window.addEventListener('offline', () => toast('You are offline. The map and directions still work.'));
+let eventStates = '';
+setInterval(() => {
+  if (!campus) return;
+  const states = campus.events.map(eventState).join();
+  if (states === eventStates) return;
+  eventStates = states;
+  if (['explore', 'events', 'place'].includes(S.view)) render();
+  syncMarkers();
+}, 30000);
+
 $('#terrain').addEventListener('click', () => { $('#terrain').classList.toggle('on', mv.toggleTerrain()); });
 $('#tilt').addEventListener('click', () => { $('#tilt').textContent = mv.toggle3D() ? '2D' : '3D'; });

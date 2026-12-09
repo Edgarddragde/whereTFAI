@@ -171,7 +171,10 @@ export async function loadCampus(id) {
   const events = (eventFile?.events || []).map((e, i) => {
     const place = e.online ? null : (findByName(e.building_name) || (e.bldg && byBldg.get(e.bldg)) || null);
     const [h, m] = (e.start || '0:0').split(':').map(Number);
-    return { ...e, id: i, startMin: h * 60 + m, place };
+    const startMin = h * 60 + m;
+    const [eh, em] = (e.end || '').split(':').map(Number);
+    const endMin = Number.isFinite(eh) ? eh * 60 + (em || 0) : startMin + 60;
+    return { ...e, id: i, startMin, endMin: Math.max(endMin, startMin + 1), place };
   });
 
   let facilities = {};

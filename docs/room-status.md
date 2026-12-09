@@ -243,34 +243,8 @@ Every event is always in the Events list. This shows how precisely each one can 
 
 | Time | Event | Location | Room | On the map | Building status |
 | --- | --- | --- | --- | --- | --- |
-| 08:00 | Study & Snack | San Luis Obispo |  | Listed only, or matched by name |  |
-| 09:00 | Wellbeing Symposium | Chumash Auditorium |  | Listed only, or matched by name |  |
-| 13:00 | Discussion/Reading/Screening | Warren J. Baker Center for Science and Mathematics | 113 | Pinned to room | OK |
-| 13:30 | Advertising Club Weekly Meeting | Mathematics and Science | 219 | Pinned to room | OK |
-| 13:30 | Fall 26 Pop Up | Other On-Campus Outdoor Location |  | Listed only, or matched by name |  |
-| 16:30 | Tuesday Tea Club- Closed Recovery Meeting | Health Center lower level conference room (bld. 27, rm11) |  | Listed only, or matched by name |  |
-| 18:00 | Final General Meeting | Warren J. Baker Center for Science and Mathematics | 113 | Pinned to room | OK |
-| 18:00 | CPSEC General Meeting | Other On-Campus Outdoor Location |  | Listed only, or matched by name |  |
-| 18:00 | FALL Bailey College Ambassadors Weekly Meeting | Warren J. Baker Center for Science and Mathematics | 107 | Pinned to room | OK |
-| 18:00 | Cal Poly Entrepreneurs Weekly Meeting Fall 2026 | Clyde P. Fisher Science Hall | 286 | Pinned to room | OK |
-| 18:00 | Fall Weekly Spotlight Meeting | Bonderson Engineering Project Center | 104 | Pinned to room | Check orientation |
-| 18:00 | Fall Board Meetings | Business | 113 | Pinned to room | Partial |
-| 18:00 | General Member Meetings | Business | 206 | Pinned to room | Partial |
-| 18:00 | Last General Meeting Semester 1 | Science North | 201 | Pinned to room | OK |
-| 18:00 | Professional Development- TMHA Programs and Services | Science | E46 | Pinned to room | OK |
-| 18:00 | Cal Poly Survivor Season 10 Tuesday Voting Room | Warren J. Baker Center for Science and Mathematics | 112 | Pinned to room | OK |
-| 18:00 | Cal Poly Survivor Season 10 Tribal Council Rooms | Warren J. Baker Center for Science and Mathematics | 114 | Pinned to room | OK |
-| 18:00 | Panhellenic Fall Fishbowl | Julian A. McPhee University Union | 219 | Building only | Partial |
 | 18:00 | Magic: the Gathering Club Meeting (Fall) | Alan A. Erhart Agriculture | 124 | Pinned to room | OK |
-| 18:30 | Fall Semester Meetings | Alan A. Erhart Agriculture | 231 | Pinned to room | OK |
-| 18:30 | FITS December General Meeting | Construction Innovations Center | C200 | Building only | Partial |
-| 18:30 | Pi Beta Phi New Member Meetings | Warren J. Baker Center for Science and Mathematics | 101 | Pinned to room | OK |
-| 19:00 | General Meeting | Clyde P. Fisher Science Hall | 286 | Pinned to room | OK |
-| 19:00 | Music Production Union General Meeting | Science North | 215 | Pinned to room | OK |
-| 19:00 | Music Production Union General Meeting | Science North | 215 | Pinned to room | OK |
 | 19:00 | MCG Meeting | Business | 113 | Pinned to room | Partial |
-| 19:30 | MMA Club Meeting | Warren J. Baker Center for Science and Mathematics | 113 | Pinned to room | OK |
-| 20:00 | MUSA General Meeting | Warren J. Baker Center for Science and Mathematics | 107 | Pinned to room | OK |
 | 20:00 | Fall MERGE Dance Workshops | Recreation Center | 215 | Pinned to room | OK |
 | 20:00 | General Meeting | Business | 112 | Pinned to room | Partial |
 | 20:45 | Practices at the Central Coast Sports Arena | Central Coast Sports Arena |  | Listed only, or matched by name |  |

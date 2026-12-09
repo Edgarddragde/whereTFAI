@@ -74,7 +74,7 @@ Showing a floor (`showFloor` in `main.js`): floors that are placed on the map an
 
 ## Events on the map
 
-Every event in the file is always in the Events list, whether or not it can be put on the map. Events with no matching building open their link instead.
+Every event that has not finished is in the Events list, whether or not it can be put on the map. `eventState(e)` in `main.js` compares the device clock with the event's start and end: `upcoming`, `live` (green dot and "Live" under the time, green pin on the map) or `past` (left out of the list, the map, the Explore tab and building sheets). If the events file is for an earlier day, every event counts as past. A 30-second timer re-renders the sheet and pins when any event changes state. Events with no matching building open their link instead.
 
 After `rooms.json` loads, `placeEvents()` gives every event that has a building a coordinate: its room if that floor has a layout, else the building centre. The event card says which of the two happened. The Events tab shows one pin per event labelled with its start time. Events at the same spot fan out in a small circle instead of stacking.
 

@@ -175,8 +175,10 @@ How the app uses it (`src/campus.js`):
 ### events.json
 
 ```json
-{ "date": "2026-12-08", "events": [{ "title": "...", "start": "13:00", "online": false, "building_name": "...", "bldg": "180", "room": "0113", "link": "https://..." }] }
+{ "date": "2026-12-08", "events": [{ "title": "...", "start": "13:00", "end": "14:30", "online": false, "building_name": "...", "bldg": "180", "room": "0113", "link": "https://..." }] }
 ```
+
+`end` is the local end time; an event that runs past midnight ends at `23:59`. Without `end`, the app assumes one hour.
 
 Events are matched to a building by name first, then by `bldg`. Unmatched events still show in the list and open their link.
 
