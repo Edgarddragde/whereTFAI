@@ -64,6 +64,18 @@ All text that comes from data goes through `esc()` before it is put into HTML.
 
 Lookups: `byId`, `byBldg` (building number, preferring the main structure such as `052-0` over annexes), `byFeature` (map polygon to place).
 
+## Floors and rooms
+
+`rooms.json` is optional and loads after the map is ready (`campus.loadRooms()`), then the sheet re-renders. The place view shows floor count, opening year, one row per floor with its room range, and a link to the official plan. Event and class rows show the floor next to the room number. The data format is in [data.md](data.md#roomsjson).
+
+Showing a floor (`showFloor` in `main.js`): floors that are placed on the map have a "Show rooms" row. Tapping it loads that building's wall file through `campus.indoor(place)` and hands the lines and room points to `mapview.setIndoor`. The map then hides the building's 3D block (a filter on the `campus-buildings` layer), draws a flat floor (`indoor-floor`), the walls (`indoor-walls`) and room numbers (`indoor-rooms`). "Back to 3D" calls `setIndoor(null)`. `S.floor` holds the plan page being shown and `S.room` a room to highlight.
+
+## Events on the map
+
+After `rooms.json` loads, `placeEvents()` gives every event a coordinate: its room if that floor is placed, else the building centre. The Events tab shows one pin per event labelled with its start time. Events at the same spot fan out in a small circle instead of stacking.
+
+Opening an event (`openEvent`) opens its building with an event card on top. If the room is known the building opens on that floor with the room pinned. While a building is open, only its own events are pinned, and with a floor showing, only the events on that floor.
+
 ## Routing
 
 `graph.js` snaps path coordinates to a roughly 1 m grid so that lines sharing an OSM node connect. Only the largest connected piece of the network is used, so any two points are reachable. Stairs and service roads cost more than their length, which makes routes prefer walkways.
@@ -99,7 +111,7 @@ The imported schedule is kept in `localStorage` under `campusmap:ics:<campus id>
 
 What it stores:
 
-- **The app**: after the first load the page tells the worker which files it loaded, and the worker saves them along with the campus pack
+- **The app**: after the first load the page tells the worker which files it loaded, and the worker saves them along with every file named in the campus manifest, including `rooms.json`
 - **The basemap**: both light and dark styles, icons, label fonts, and the map tiles covering the campus bounds at zoom 13 and 14. MapLibre scales those tiles up for closer zooms, so the whole campus is covered
 - **Anything else from the tile server** is saved as it is viewed, up to 800 entries
 
@@ -110,9 +122,9 @@ How requests are answered:
 | `/assets/*` (hashed build files), tiles, fonts, icons | Saved copy if there is one, else network |
 | The page, campus pack files, basemap styles | Network first. Falls back to the saved copy when offline or after 3 seconds |
 
-When everything is saved the worker replies and `main.js` sets `data-offline="ready"` on `<html>`. That is roughly 3.5 MB.
+When everything is saved the worker replies and `main.js` sets `data-offline="ready"` on `<html>`. That is roughly 5 MB.
 
-Works offline: the map, search, places, categories, directions, the schedule, location. Does not: event and website links, and events only refresh when online.
+Works offline: the map, search, places, categories, directions, the schedule, location. Room layouts work offline for buildings whose floors were opened while online; they are not saved ahead of time. Does not: event links, and events only refresh when online.
 
 To throw away everything saved on users' devices after a breaking change, bump `VERSION` at the top of `public/sw.js`.
 
@@ -122,4 +134,4 @@ To test: `pnpm build && pnpm preview`, load the page, wait a few seconds, then i
 
 Chrome DevTools device toolbar at 390x844 covers most of it. Use the Sensors panel to set a location on campus, for example latitude 35.3005, longitude -120.6625.
 
-Flows worth checking after a change: search then open a place, directions with and without location, a category chip, the sample schedule, the events tab.
+Flows worth checking after a change: search then open a place, show a floor and go back to 3D, directions with and without location, a category chip, the sample schedule, the events tab, opening an event that has a room.

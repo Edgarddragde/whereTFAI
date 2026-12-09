@@ -8,7 +8,9 @@ Each university is a folder under `public/campuses/<id>/`. The app loads whichev
 | --- | --- | --- |
 | `campus.json` | yes | Manifest: name, camera, bounds, file names, aliases |
 | `map.geojson` | yes | Buildings, walking paths, entrances |
-| `pois.json` | no | Food, restrooms, parking and other points |
+| `pois.json` | no | Parking, bike racks, bus stops, ATMs |
+| `rooms.json` | no | Floors and rooms per building |
+| `indoor/<code>.json` | no | Wall lines for each floor of one building |
 | `events.json` | no | The day's events |
 | `sample_schedule.ics` | no | Demo schedule for the "Try a sample" button |
 
@@ -34,6 +36,7 @@ Each university is a folder under `public/campuses/<id>/`. The app loads whichev
 - `bounds` is `[west, south, east, north]`. It limits panning and decides whether the user counts as on campus
 - `accent` is the brand colour used for buttons and the selected building
 - `featured` is a list of building numbers shown as "Popular spots"
+- `indoor` is the folder holding the per-building wall files. Leave it out for a campus without them
 - `aliases` maps a lowercase name to a building number. Use it when an event or schedule location does not match a building name, for example a room inside a building
 
 ### map.geojson
@@ -51,10 +54,92 @@ Buildings without a name are drawn but cannot be selected or searched.
 ### pois.json
 
 ```json
-[{ "id": "n123", "cat": "food", "name": "Subway", "lon": -120.66, "lat": 35.30, "tags": { "opening_hours": "..." } }]
+[{ "id": "n123", "cat": "atm", "name": "Chase", "lon": -120.66, "lat": 35.30, "tags": { "operator": "Chase" } }]
 ```
 
-`cat` must be a key in `src/categories.js`.
+`cat` must be a key in `src/categories.js`. The categories are `parking`, `bike`, `transit` and `atm`. Food, coffee, restrooms, water, libraries and sights were removed on purpose; to add a category, add it to `CATEGORIES` in both `scripts/fetch_pois.py` and `src/categories.js` and re-run the script.
+
+### rooms.json
+
+Keyed by the official building code (`"035-0"`), the same value as `number` on map buildings.
+
+```json
+{
+  "source": "https://afd.calpoly.edu/facilities/campus-maps/building-floor-plans/",
+  "generated": "2026-12-08",
+  "buildings": {
+    "035-0": {
+      "name": "Kennedy Library",
+      "type": "Building",
+      "floors": 5,
+      "gsf": 208433,
+      "year": 1980,
+      "plan": "https://afd.calpoly.edu/.../Building 035-0_Robert E. Kennedy Library.pdf",
+      "levels": [
+        {
+          "label": "Floor 1",
+          "level": "1",
+          "page": 1,
+          "rooms": [
+            { "n": "101", "sf": 583, "x": 0.31, "y": 0.42 },
+            { "n": "S101", "sf": 190, "x": 0.52, "y": 0.61, "kind": "stairs" }
+          ]
+        }
+      ]
+    }
+  }
+}
+```
+
+Building fields:
+
+| Field | Meaning | Present for |
+| --- | --- | --- |
+| `name`, `type` | Official short name; `Building`, `Complex` and so on | Facilities in the university spreadsheet |
+| `floors` | Number of floors | 401 of 403 facilities |
+| `gsf` | Gross square feet | Most |
+| `year` | Year first occupied | Most |
+| `plan` | URL of the official floor plan PDF | 139 buildings |
+| `levels` | One entry per page of the floor plan | 139 buildings |
+
+Levels that have been placed on the map also carry:
+
+| Field | Meaning |
+| --- | --- |
+| `t` | Six numbers that turn a position on the plan page into map coordinates: `lon = t[0]*x + t[1]*y + t[2]`, `lat = t[3]*x + t[4]*y + t[5]`, where `x`, `y` are the page fractions stored on rooms |
+| `fit` | How the level was placed: `outline` (plan outline matched to the building footprint) or `stairs` (stacked on another floor using shared stairs and elevators) |
+| `unsure` | `true` when the building outline is symmetric, so the plan fits equally well turned around. The app shows a warning on these floors |
+
+Level fields: `label` is the page title from the plan (`Floor 2`, `Basement`, `Book Store Mezzanine`). `level` is the floor read from the room numbers (`"2"`, `"B1"`, `"M1"`) or `null` when the rooms do not follow the numbering standard. `page` is the PDF page. `scanned: true` marks a page that is an image with no readable text, so `rooms` is empty.
+
+Room fields:
+
+| Field | Meaning |
+| --- | --- |
+| `n` | Room number as printed on the plan, without leading zeros (`216`, `120B`, `E46`) |
+| `sf` | Area in square feet. Taken from the nearest area label on the page, so treat it as approximate |
+| `x`, `y` | Where the room number sits on the plan page, as a fraction of page width and height from the top left. Not map coordinates |
+| `kind` | `stairs`, `elevator` or `corridor` for circulation spaces (room numbers starting `S`, `E`, `C`). Absent for ordinary rooms |
+
+How room numbers encode the floor (Cal Poly numbering standard): a room code is four characters plus a suffix, such as `0226-00`. The first two characters are the floor: `02` is floor 2, `B1` is basement 1, `M1` is the mezzanine above floor 1. Printed without leading zeros that is `226`, `B101`, `M101`. Older buildings use wing letters instead (`E46` in Science) and their floor cannot be read from the number.
+
+### indoor/<code>.json
+
+One file per placed building, named by building code. Loaded only when someone opens a floor.
+
+```json
+{ "levels": { "1": [3120, 4410, 3120, 5230, ...], "2": [...] } }
+```
+
+Keys are plan page numbers, matching `page` in `rooms.json`. Each value is a flat list of wall segments, four integers per segment: `x0, y0, x1, y1` as page fractions times 10000. Apply the level's `t` to get map coordinates.
+
+How the app uses it (`src/campus.js`):
+
+- `campus.facility(place)` returns the entry for a building. A building in a group with no main building on the map (the Sierra Madre and Yosemite towers) uses the group's plan
+- `campus.floorOf(place, room)` returns the floor label for a room number, from the plan if the room is listed, else from the numbering rule
+- `campus.roomPoint(place, room)` returns the map coordinate, plan page and floor label of a room, or `null` if its floor is not placed
+- `campus.indoor(place)` fetches the building's wall file and returns each placed floor as map-coordinate lines and room points
+- The file loads in the background after the map is up, so it does not slow the first paint
 
 ### events.json
 
@@ -75,6 +160,8 @@ Run these from the repository root:
 | `scripts/build_pack.py [campus] [source.geojson]` | Builds `map.geojson` from `data/raw/campus.enriched.geojson`: trims precision, cleans names, applies `OVERRIDES`, prints the bounds |
 | `scripts/fetch_pois.py [campus]` | Downloads points of interest inside the manifest bounds from OpenStreetMap and writes `pois.json` |
 | `scripts/fetch_events.py` | Downloads today's Cal Poly events and writes `events.json`. Leaves the file alone if the download fails |
+| `scripts/align_rooms.py` | Places the floor plans on the map: adds `t`, `fit`, `unsure` to `rooms.json` and writes `indoor/*.json`. Run after `fetch_rooms.py` (which resets placements). Needs `pip install pymupdf numpy scipy`. Takes a few minutes. Pass building codes to redo only some; `--debug DIR` writes an overlay image per floor for checking |
+| `scripts/fetch_rooms.py` | Downloads the official floor plan PDFs and facility spreadsheet, reads floors and rooms out of them, writes `rooms.json`. Needs `pip install pymupdf xlrd`. Downloads are cached in `data/raw/floorplans/` (about 60 MB, git-ignored). `--offline` re-runs from the cache |
 
 Run these from `data/raw/` (they read and write files in the current folder):
 
@@ -100,11 +187,30 @@ python3 scripts/fetch_pois.py
 
 The OpenStreetMap servers are sometimes down. `fetch_pois.py` retries across several mirrors; if all fail, run it again later.
 
+## How floor plans are placed on the map
+
+`scripts/align_rooms.py` does this without manual coordinates:
+
+1. The plan PDFs keep their CAD layers. The script takes the wall, door and window layers of a page and fills them in to get the building's outline as drawn
+2. The plan's scale is printed in its title block (`1"=35'`), so the outline's real size is known
+3. It tries every rotation and slides the outline over the building's footprint from the map, keeping the rotation and position with the most overlap
+4. Other floors of the same building reuse that rotation. Where two floors share stairs or elevators (`S101` and `S201`), the floor is stacked using those; otherwise its own outline is matched
+5. A building is only placed if the overlap is at least 55%
+
+Check the result with `--debug DIR`: each image shows the plan in red over the footprint in blue.
+
+What can go wrong and what to do:
+
+- **No confident placement**: usually the map footprint is wrong for that building code (two unrelated buildings sharing a number, or a missing one). Fix the number in `OVERRIDES` in `scripts/build_pack.py`, rebuild the pack, run the script for that code
+- **Turned around**: rectangular and square buildings fit both ways. The script picks the turn most plans use and sets `unsure`. There is no manual override yet; adding one would mean a small table of code to rotation in the script
+- **Rooms outside the building**: some pages hold several drawings (a floor and its mezzanine side by side). Only the drawing that matched is kept; the app drops room labels that fall outside the walls
+
 ## Fixing data
 
 - **Wrong building number or missing number**: add the cleaned name and official code to `OVERRIDES` in `scripts/build_pack.py`, then run it
 - **Event or class not matching a building**: add an entry to `aliases` in `campus.json`
-- **Missing restroom, entrance or path**: the source is OpenStreetMap. Add it there, then re-run the fetch scripts
+- **Missing entrance, path or bike rack**: the source is OpenStreetMap. Add it there, then re-run the fetch scripts
+- **Building shows no floors**: it has no `number`, or the wrong one. Add it to `OVERRIDES` in `scripts/build_pack.py`. The official codes are in the first column of `rooms.json`
 
 ## Adding a university
 
@@ -120,6 +226,14 @@ Building numbers and events are optional. Without them search works by name only
 ## Known gaps in the Cal Poly data
 
 - Only about half of the 444 buildings have names. The rest are drawn but not selectable
-- OpenStreetMap lists only 6 restrooms. Indoor ones are mostly unmapped
-- Water fountains were removed as a category because OpenStreetMap had only 3. To bring it back, add `water` to `CATEGORIES` in both `scripts/fetch_pois.py` and `src/categories.js`
 - `data/raw/new_calpoly_buildings.geojson` is not used by anything and its coordinates are not at Cal Poly
+- Room data covers the 139 buildings with a published floor plan. 22 of the 402 plan pages are scans with no readable text, so those floors have no room list
+- Rooms have a number, an approximate area and a position. They have no name, use or department
+- 70 buildings (208 floors, about 11,800 rooms) are placed on the map. The rest have no plan, no number on the map, or did not match
+- Not placed although they have plans and a footprint: `001-0` Administration, `007-0`, `009-0`, `020-0` Engineering East, `042-0` Mott, `072-0`, `170-B`
+- Placed but worth a visual check (low overlap or only some floors): `005-0`, `047-0`, `048-0`, `186-0`, `197-0`
+- 37 floors in 16 buildings are marked `unsure` (possibly turned around), including `035-0` Kennedy Library and `022-0` English
+- Rooms are drawn as wall lines and number labels, not as tappable shapes. The plans do not contain room outlines as closed shapes
+- The university also publishes one AutoCAD file per floor for 315 buildings. The script only uses that list for floor counts. Reading the drawings themselves would give room outlines
+- Some map buildings carry a wrong building number from the automatic name matching (for example `Cal Poly University Store`, `Dairy Products Technology Center`, `Hay Storage Barn`). They show another building's floors until corrected in `OVERRIDES`
+- Named map buildings with no number yet: `1901 Marketplace`, `Cal Poly Campus Market`, `Harriet and Charles Luckman Hall`, `Bert and Candace Forbes Center for Excellence`, `Reinhold Aerospace` and a few farm structures

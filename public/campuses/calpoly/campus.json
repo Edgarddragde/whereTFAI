@@ -11,8 +11,10 @@
     "map": "map.geojson",
     "pois": "pois.json",
     "events": "events.json",
+    "rooms": "rooms.json",
     "sampleSchedule": "sample_schedule.ics"
   },
+  "indoor": "indoor/",
   "eventsSource": "https://now.calpoly.edu",
   "featured": ["65", "35", "180", "43", "6", "1"],
   "aliases": {

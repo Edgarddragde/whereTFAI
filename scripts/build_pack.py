@@ -36,6 +36,14 @@ OVERRIDES = {
     "calpoly": {
         "Warren J. Baker Center": "180-0",              # was unnumbered
         "Dairy Science Methane Power Plant": "018-O",   # raw name "180-" is a typo for 18O
+        "Frank E. Pilling Building": "014-0",
+        "Orfalea College Of Business Building": "003-0",
+        "Walter F. Dexter Building": "034-0",
+        "Health and Counseling Services": "027-0",
+        "Smith Alumni Center": "028-0",
+        "Spanos Theatre": "044-0",
+        "Robert E. Mott Physical Education": "042-0",
+        "Engineering West: Architectural Engineering": "021-0",
     }
 }.get(campus, {})
 

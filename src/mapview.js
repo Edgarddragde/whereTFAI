@@ -9,8 +9,8 @@ const BASEMAPS = {
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 
 const PALETTE = {
-  light: { bg: '#eef0ec', named: '#d8cfbf', other: '#e7e3da', path: '#b9b3a6', label: '#3b3a36', halo: '#ffffff', route: '#1a73e8', routeCase: '#ffffff' },
-  dark:  { bg: '#14171c', named: '#465368', other: '#2c3441', path: '#566070', label: '#e6e9ee', halo: '#12151a', route: '#5aa2ff', routeCase: '#0d1117' }
+  light: { bg: '#eef0ec', named: '#d8cfbf', other: '#e7e3da', path: '#b9b3a6', label: '#3b3a36', halo: '#ffffff', route: '#1a73e8', routeCase: '#ffffff', floor: '#fbfaf7', wall: '#4a4741' },
+  dark:  { bg: '#14171c', named: '#465368', other: '#2c3441', path: '#566070', label: '#e6e9ee', halo: '#12151a', route: '#5aa2ff', routeCase: '#0d1117', floor: '#222834', wall: '#c9d1dc' }
 };
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
@@ -21,6 +21,9 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
   let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   let routeData = EMPTY;
   let selected = null;
+  let indoorState = { ids: [], walls: EMPTY, rooms: EMPTY };
+  const buildingFilter = () => ['all', ['==', ['get', 'kind'], 'building'], ['!', ['in', ['get', 'id'], ['literal', indoorState.ids]]]];
+  const openFilter = () => ['in', ['get', 'id'], ['literal', indoorState.ids]];
 
   const labelData = {
     type: 'FeatureCollection',
@@ -49,7 +52,9 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
         ...base.sources,
         campus: { type: 'geojson', data: campus.geo, promoteId: 'id', attribution: '© OpenStreetMap contributors' },
         labels: { type: 'geojson', data: labelData },
-        route: { type: 'geojson', data: routeData }
+        route: { type: 'geojson', data: routeData },
+        'indoor-walls': { type: 'geojson', data: indoorState.walls },
+        'indoor-rooms': { type: 'geojson', data: indoorState.rooms }
       },
       layers: [
         ...base.layers,
@@ -71,7 +76,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
         },
         {
           id: 'campus-buildings', type: 'fill-extrusion', source: 'campus',
-          filter: ['==', ['get', 'kind'], 'building'],
+          filter: buildingFilter(),
           paint: {
             'fill-extrusion-color': ['case',
               ['boolean', ['feature-state', 'selected'], false], accent,
@@ -81,6 +86,28 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
             'fill-extrusion-base': ['coalesce', ['get', 'min_h'], 0],
             'fill-extrusion-opacity': 0.92,
             'fill-extrusion-vertical-gradient': true
+          }
+        },
+        {
+          id: 'indoor-floor', type: 'fill', source: 'campus', filter: openFilter(),
+          paint: { 'fill-color': c.floor, 'fill-outline-color': c.wall }
+        },
+        {
+          id: 'indoor-walls', type: 'line', source: 'indoor-walls',
+          layout: { 'line-cap': 'round' },
+          paint: { 'line-color': c.wall, 'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.4, 19, 1.4, 21, 3] }
+        },
+        {
+          id: 'indoor-rooms', type: 'symbol', source: 'indoor-rooms', minzoom: 16.8,
+          filter: ['==', ['get', 'kind'], ''],
+          layout: {
+            'text-field': ['get', 'n'], 'text-font': font,
+            'text-size': ['interpolate', ['linear'], ['zoom'], 16.8, 7, 20, 13],
+            'text-padding': 1, 'symbol-sort-key': ['case', ['get', 'hl'], 0, 1]
+          },
+          paint: {
+            'text-color': ['case', ['get', 'hl'], accent, c.label],
+            'text-halo-color': c.halo, 'text-halo-width': 1.2
           }
         },
         {
@@ -147,8 +174,38 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
       el.innerHTML = it.html;
       if (it.label) el.setAttribute('aria-label', it.label);
       el.addEventListener('click', ev => { ev.stopPropagation(); it.onClick?.(); });
-      return new maplibregl.Marker({ element: el }).setLngLat(it.coord).addTo(map);
+      return new maplibregl.Marker({ element: el, offset: it.offset || [0, 0] }).setLngLat(it.coord).addTo(map);
     });
+  }
+
+  let roomPin = null;
+  function setIndoor(data) {
+    roomPin?.remove(); roomPin = null;
+    indoorState = data ? {
+      ids: data.ids,
+      walls: { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: data.lines } },
+      rooms: {
+        type: 'FeatureCollection',
+        features: data.rooms.map(r => ({ type: 'Feature', properties: { n: r.n, kind: r.kind, hl: r.n === data.highlight }, geometry: { type: 'Point', coordinates: r.coord } }))
+      }
+    } : { ids: [], walls: EMPTY, rooms: EMPTY };
+    if (!map.getLayer('campus-buildings')) return;
+    map.setFilter('campus-buildings', buildingFilter());
+    map.setFilter('indoor-floor', openFilter());
+    map.getSource('indoor-walls').setData(indoorState.walls);
+    map.getSource('indoor-rooms').setData(indoorState.rooms);
+    if (data?.pin) {
+      const el = document.createElement('div');
+      el.className = 'room-pin';
+      el.textContent = data.pin.label;
+      roomPin = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -4] }).setLngLat(data.pin.coord).addTo(map);
+    }
+  }
+
+  function showFloor(coords, zoom) {
+    const b = new maplibregl.LngLatBounds(coords[0], coords[0]);
+    for (const c of coords) b.extend(c);
+    map.fitBounds(b, { padding: padding(), maxZoom: zoom || 19.5, pitch: 25, bearing: map.getBearing(), duration: 700 });
   }
 
   let stopMarkers = [];
@@ -205,7 +262,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect })
   });
 
   return {
-    map, select, setMarkers, setRoute, setUser, focus, fit, home, toggle3D,
+    map, select, setMarkers, setRoute, setUser, focus, fit, home, toggle3D, setIndoor, showFloor,
     setBottomPadding: px => { padBottom = px; }
   };
 }

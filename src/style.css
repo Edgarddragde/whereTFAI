@@ -202,3 +202,11 @@ h3:first-child { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) {
   #sheet, #fabs, #toast { transition: none; }
 }
+
+.row.floor.on .row-meta { color: var(--accent); font-weight: 700; }
+.row.floor .row-meta { color: var(--accent); }
+.event-card { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, #7c3aed 12%, transparent); }
+.event-card .time { color: #7c3aed; }
+.event-card .link { color: #7c3aed; padding: 6px 0 6px 6px; white-space: nowrap; text-decoration: none; }
+.mk.event { width: auto; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 11px; font-size: 11px; white-space: nowrap; }
+.room-pin { padding: 4px 9px; border-radius: 12px; background: var(--accent); color: #fff; font: 700 12px system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); border: 2px solid #fff; }

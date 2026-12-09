@@ -40,7 +40,7 @@ Not yet. A campus is about 600 KB of JSON, served from a CDN and cached by the b
 Add PostGIS (self-hosted, or on Amazon RDS, which supports the PostGIS extension) when one of these becomes true:
 
 - Many campuses, so that loading a whole campus file is wasteful and data should be queried by area
-- Data that users create: saved places, reports of closed paths, crowd-sourced restrooms
+- Data that users create: saved places, reports of closed paths, crowd-sourced corrections
 - Data edited by staff through an admin screen rather than through scripts
 - Indoor maps or room-level search, where the data gets large
 

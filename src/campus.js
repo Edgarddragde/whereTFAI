@@ -79,7 +79,7 @@ export async function loadCampus(id) {
     const host = places.find(b => pointInRing(center, b.ring));
     const place = {
       id: `p${p.id}`, kind: 'poi', cat: p.cat, name: p.name || cat.one, unnamed: !p.name,
-      center, tags: p.tags || {}, host, search: norm(`${p.name} ${cat.label} ${p.tags?.cuisine || ''}`)
+      center, tags: p.tags || {}, host, search: norm(`${p.name} ${cat.label} ${p.tags?.operator || ''}`)
     };
     if (host && norm(host.name) === norm(p.name)) { host.cats = [...(host.cats || []), p.cat]; host.tags = { ...p.tags, ...host.tags }; continue; }
     pois.push(place);
@@ -159,7 +159,78 @@ export async function loadCampus(id) {
     return { ...e, id: i, startMin: h * 60 + m, place };
   });
 
+  let facilities = {};
+  const loadRooms = async () => {
+    if (!files.rooms) return;
+    facilities = (await getJSON(base + files.rooms).catch(() => ({}))).buildings || {};
+  };
+
+  function facility(place) {
+    if (place?.kind !== 'building' || !place.number) return null;
+    const own = facilities[place.number];
+    const mainNumber = `${place.number.slice(0, 3)}-0`;
+    const shared = places.some(p => p.number === mainNumber) ? null : facilities[mainNumber];
+    if (!own && !shared) return null;
+    const useOwn = own?.levels?.length;
+    return { ...shared, ...own, code: useOwn || !shared ? place.number : mainNumber, levels: useOwn ? own.levels : shared?.levels || [] };
+  }
+
+  const roomKey = room => String(room || '').toUpperCase().replace(/^0+(?=\w)/, '');
+  const project = (t, u, v) => [t[0] * u + t[1] * v + t[2], t[3] * u + t[4] * v + t[5]];
+
+  function roomPoint(place, room) {
+    const n = roomKey(room);
+    if (!n) return null;
+    for (const l of facility(place)?.levels || []) {
+      if (!l.t) continue;
+      const r = l.rooms.find(x => x.n === n && x.x != null);
+      if (r) return { coord: project(l.t, r.x, r.y), page: l.page, label: l.label, n };
+    }
+    return null;
+  }
+
+  function buildLevel(l, seg) {
+    const lines = [];
+    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+    for (let i = 0; i + 3 < seg.length; i += 4) {
+      const a = project(l.t, seg[i] / 1e4, seg[i + 1] / 1e4);
+      const b = project(l.t, seg[i + 2] / 1e4, seg[i + 3] / 1e4);
+      lines.push([a, b]);
+      w = Math.min(w, a[0], b[0]); e = Math.max(e, a[0], b[0]);
+      s = Math.min(s, a[1], b[1]); n = Math.max(n, a[1], b[1]);
+    }
+    const pad = 0.00003;
+    const rooms = l.rooms.filter(r => r.x != null)
+      .map(r => ({ n: r.n, kind: r.kind || '', coord: project(l.t, r.x, r.y) }))
+      .filter(r => r.coord[0] > w - pad && r.coord[0] < e + pad && r.coord[1] > s - pad && r.coord[1] < n + pad);
+    return { page: l.page, label: l.label, unsure: !!l.unsure, lines, rooms };
+  }
+
+  const indoorCache = new Map();
+  async function indoor(place) {
+    const fac = facility(place);
+    const levels = fac?.levels.filter(l => l.t) || [];
+    if (!levels.length || !manifest.indoor) return null;
+    if (!indoorCache.has(fac.code)) {
+      const raw = await getJSON(`${base}${manifest.indoor}${fac.code}.json`).catch(() => null);
+      indoorCache.set(fac.code, raw ? levels.map(l => buildLevel(l, raw.levels[l.page] || [])) : null);
+    }
+    return indoorCache.get(fac.code);
+  }
+
+  function floorOf(place, room) {
+    const n = roomKey(room);
+    if (!n) return '';
+    const level = facility(place)?.levels.find(l => l.rooms.some(r => r.n === n));
+    if (level) return level.label;
+    const m = n.match(/^[SEC]?(B|M)?(\d)\d{2}[A-Z]{0,2}$/);
+    if (!m) return '';
+    return m[1] === 'B' ? 'Basement' : m[1] === 'M' ? `Mezzanine above floor ${m[2]}` : `Floor ${m[2]}`;
+  }
+
   return {
+    loadRooms, facility, floorOf, roomPoint, indoor,
+    fileUrls: Object.values(files).map(f => new URL(base + f, location.href).href),
     id, manifest, geo, graph, places, pois, events, eventsDate: eventFile?.date || null,
     byId, byFeature, byBldg, findByName, findByLocation, target, search,
     sampleScheduleUrl: files.sampleSchedule ? base + files.sampleSchedule : null,

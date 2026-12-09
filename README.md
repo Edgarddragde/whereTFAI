@@ -6,8 +6,11 @@ What it does:
 
 - 3D buildings you can tap, with search by name or building number
 - Walking directions between any places, from your location when you are on campus
-- Food, coffee, restrooms, parking, bike racks, ATMs and bus stops
-- Today's campus events placed on the map
+- Parking, bike racks, bus stops and ATMs
+- Floors and room numbers for 139 buildings, with a link to the official floor plan
+- Room layouts drawn inside 70 buildings, floor by floor
+- Events pinned to the room they are in
+- Today's campus events placed on the map, one pin per event
 - Import a class schedule (.ics) and see the walk between classes, with a warning when the gap is too short
 - Works offline after the first visit: map, search, directions and schedule
 - Shareable links to a place, light and dark mode, installable to the home screen
@@ -57,6 +60,7 @@ Offline support is only active in the production build, so use `pnpm preview` to
 | Change a screen in the bottom sheet | `VIEWS` in `src/main.js` |
 | Add a button behaviour | `ACTIONS` in `src/main.js` |
 | Add a category chip | `src/categories.js` and `scripts/fetch_pois.py` |
+| Refresh floor and room data | `python3 scripts/fetch_rooms.py`, then `python3 scripts/align_rooms.py` |
 | Change map colours or layers | `src/mapview.js` |
 | Fix a wrong building name or number | `OVERRIDES` in `scripts/build_pack.py`, then rebuild the pack |
 | Make an event location match a building | `aliases` in `public/campuses/calpoly/campus.json` |

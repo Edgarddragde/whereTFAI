@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch campus points of interest (food, restrooms, parking, ...) from OSM.
+"""Fetch campus points of interest (parking, bike racks, bus stops, ATMs) from OSM.
 
 Writes public/campuses/<campus>/pois.json as a compact list:
   [{id, cat, name, lon, lat, tags:{...}}]
@@ -19,18 +19,12 @@ ENDPOINTS = [
 
 # category -> list of (key, regex) OSM selectors
 CATEGORIES = {
-    "food":     [("amenity", "restaurant|fast_food|food_court|ice_cream"), ("shop", "convenience|supermarket")],
-    "coffee":   [("amenity", "cafe")],
-    "restroom": [("amenity", "toilets")],
     "parking":  [("amenity", "parking")],
     "bike":     [("amenity", "bicycle_parking|bicycle_repair_station")],
-    "study":    [("amenity", "library")],
     "atm":      [("amenity", "atm|bank")],
     "transit":  [("highway", "bus_stop")],
-    "info":     [("tourism", "information|artwork|viewpoint|attraction")],
 }
-KEEP_TAGS = ("opening_hours", "cuisine", "website", "phone", "wheelchair", "access",
-             "fee", "capacity", "level", "description", "brand", "operator", "information")
+KEEP_TAGS = ("wheelchair", "access", "fee", "capacity", "level", "description", "brand", "operator")
 
 
 def bbox_of(campus):

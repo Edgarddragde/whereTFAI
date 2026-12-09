@@ -19,6 +19,9 @@ const S = {
   tab: 'explore',
   view: 'explore',
   place: null,
+  floor: null,
+  room: null,
+  event: null,
   cat: null,
   query: '',
   pick: false,
@@ -65,6 +68,7 @@ async function boot() {
   window.dispatchEvent(new Event('campus-ready'));
 
   loadSavedSchedule();
+  campus.loadRooms().then(() => { placeEvents(); render(); syncMarkers(); });
   const linked = campus.byId.get(decodeURIComponent(location.hash.replace(/^#p=/, '')));
   if (linked) openPlace(linked);
   else mv.home();
@@ -77,23 +81,68 @@ function go(view, snap) {
   render();
   if (snap) sheet.set(snap);
   $('#sheet-body').scrollTop = 0;
+  syncMarkers();
+}
+
+function placeEvents() {
+  for (const e of campus.events) {
+    if (!e.place) continue;
+    const at = e.room ? campus.roomPoint(e.place, e.room) : null;
+    e.roomAt = at;
+    e.coord = at?.coord || e.place.center;
+  }
+}
+
+function leavePlace() {
+  S.place = null;
+  S.floor = null;
+  S.room = null;
+  S.event = null;
+  mv.select(null);
+  mv.setIndoor(null);
+}
+
+async function showFloor(page, { fit = true } = {}) {
+  const place = S.place;
+  const levels = await campus.indoor(place);
+  if (S.place !== place) return;
+  const level = levels?.find(l => l.page === page);
+  if (!level) { S.floor = null; mv.setIndoor(null); render(); return; }
+  S.floor = page;
+  const pinned = S.room && level.rooms.find(r => r.n === S.room);
+  mv.setIndoor({
+    ids: place.featureIds, lines: level.lines, rooms: level.rooms, highlight: S.room,
+    pin: pinned ? { coord: pinned.coord, label: `Room ${pinned.n}` } : null
+  });
+  if (fit && level.lines.length) {
+    if (pinned) mv.focus(pinned.coord, 19.3);
+    else mv.showFloor(level.lines.flat());
+  }
+  render();
+  syncMarkers();
+}
+
+function openEvent(e) {
+  if (!e.place) { if (/^https?:\/\//.test(e.link)) window.open(e.link, '_blank', 'noopener'); return; }
+  openPlace(e.place, { fly: !e.roomAt });
+  S.event = e;
+  if (e.roomAt) { S.room = e.roomAt.n; showFloor(e.roomAt.page); }
+  else render();
 }
 
 function setTab(tab) {
   S.tab = tab;
-  S.place = null;
+  leavePlace();
   S.pick = false;
   clearSearch();
-  mv.select(null);
   clearCategory(false);
   go(tab, 'half');
   syncMarkers();
 }
 
 function closeOverlay() {
-  S.place = null;
+  leavePlace();
   S.pick = false;
-  mv.select(null);
   history.replaceState(null, '', location.pathname + location.search);
   if (S.cat) go('category', 'half');
   else if (S.stops.length && S.view === 'place') go('route', 'half');
@@ -102,6 +151,10 @@ function closeOverlay() {
 }
 
 function openPlace(place, { fly = true } = {}) {
+  if (S.place !== place) mv.setIndoor(null);
+  S.floor = null;
+  S.room = null;
+  S.event = null;
   S.place = place;
   S.pick = false;
   $('#search').value = ''; S.query = '';
@@ -121,6 +174,36 @@ function render() {
   $('#sheet-body').innerHTML = v.html;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
   document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.cat === S.cat));
+}
+
+const roomLabel = (place, room) => {
+  const r = String(room || '').replace(/^0+(?=\w)/, '');
+  if (!r) return '';
+  const floor = campus.floorOf(place, r);
+  return ` · Room ${r}${floor && !/^Page/.test(floor) ? ` (${floor})` : ''}`;
+};
+
+function floorsHtml(fac) {
+  if (!fac?.levels.length) return '';
+  const rows = fac.levels.map(l => {
+    const rooms = l.rooms.filter(r => !r.kind);
+    const detail = l.scanned ? 'Room list not available' : `${rooms.length} room${rooms.length === 1 ? '' : 's'}${rooms.length > 1 ? ` · ${rooms[0].n} to ${rooms[rooms.length - 1].n}` : ''}`;
+    const main = `<span class="row-main"><b>${esc(l.label)}</b><small>${esc(detail)}</small></span>`;
+    if (!l.t) return `<div class="row">${main}</div>`;
+    const on = S.floor === l.page;
+    return `<button class="row floor ${on ? 'on' : ''}" data-act="floor" data-page="${l.page}">${main}<span class="row-meta">${on ? 'Showing' : 'Show rooms'}</span></button>`;
+  }).join('');
+  const plan = /^https:\/\//.test(fac.plan || '') ? `<a class="row" href="${esc(fac.plan)}" target="_blank" rel="noopener"><span class="row-main"><b>Floor plan</b><small>Official PDF</small></span><span class="row-meta">↗</span></a>` : '';
+  const back = S.floor != null ? `<button class="link" data-act="floor-off">Back to 3D</button>` : '';
+  const unsure = S.floor != null && fac.levels.find(l => l.page === S.floor)?.unsure ? `<p class="hint">This plan may be turned around on the map. Check against the official PDF.</p>` : '';
+  return `<h3>Floors ${back}</h3>${unsure}${rows}${plan}`;
+}
+
+function eventCard(e) {
+  if (!e) return '';
+  const where = e.roomAt ? `Room ${e.roomAt.n} · ${e.roomAt.label}` : e.room ? `Room ${String(e.room).replace(/^0+/, '')}` : '';
+  const link = /^https?:\/\//.test(e.link) ? `<a class="link" href="${esc(e.link)}" target="_blank" rel="noopener">Details ↗</a>` : '';
+  return `<div class="event-card"><span class="time">${fmtClock(e.startMin)}</span><span class="row-main"><b>${esc(e.title)}</b><small>${esc(where)}</small></span>${link}</div>`;
 }
 
 const distFromMe = p => (S.me && S.onCampus ? haversine(S.me, p.center) : null);
@@ -145,8 +228,8 @@ function row(p, extra = '') {
 }
 
 function eventRow(e) {
-  const where = e.online ? 'Online' : e.place ? `${e.place.name}${e.room ? ` · Room ${e.room.replace(/^0+/, '')}` : ''}` : (e.building_name || '').trim() || 'Location TBA';
-  const attrs = e.place ? `data-act="place" data-id="${esc(e.place.id)}"` : `data-act="link" data-href="${esc(e.link)}"`;
+  const where = e.online ? 'Online' : e.place ? `${e.place.name}${roomLabel(e.place, e.room)}` : (e.building_name || '').trim() || 'Location TBA';
+  const attrs = `data-act="event" data-id="${e.id}"`;
   return `<button class="row" ${attrs}>
     <span class="time">${fmtClock(e.startMin)}</span>
     <span class="row-main"><b>${esc(e.title)}</b><small>${esc(where)}</small></span>
@@ -214,7 +297,7 @@ const VIEWS = {
       title: cat.label,
       sub: `${list.length} on campus${ref ? ' · nearest first' : ''}`,
       close: true,
-      html: list.map(p => row(p, p.kind === 'poi' ? (p.host ? `in ${p.host.name}` : p.tags.cuisine?.split(';').slice(0, 3).join(', ').replace(/_/g, ' ') || cat.one) : '')).join('')
+      html: list.map(p => row(p, p.kind === 'poi' ? (p.host ? `in ${p.host.name}` : p.tags.operator || cat.one) : '')).join('')
     };
   },
 
@@ -224,12 +307,11 @@ const VIEWS = {
     const inRoute = S.stops.includes(p);
     const t = p.tags || {};
     const facts = [];
+    const fac = campus.facility(p);
     if (d != null) facts.push(`🚶 ${walkLabel(d)} · ${fmtDist(d)} away`);
-    if (t.opening_hours) facts.push(`🕑 ${t.opening_hours.replace(/"/g, '')}`);
-    if (t.cuisine) facts.push(`🍽 ${t.cuisine.split(';').join(', ').replace(/_/g, ' ')}`);
+    if (fac?.floors) facts.push(`🏢 ${fac.floors} floor${fac.floors === 1 ? '' : 's'}${fac.year ? ` · opened ${fac.year}` : ''}`);
     if (t.level != null && p.kind === 'poi') facts.push(`Floor ${Number(t.level) + 1 || t.level}`);
     if (t.wheelchair === 'yes') facts.push('♿ Wheelchair accessible');
-    const site = /^https?:\/\//.test(t.website || '') ? t.website : null;
     const inside = p.kind === 'building' ? campus.poisIn(p).filter(x => !x.unnamed) : [];
     const events = p.kind === 'building' ? campus.eventsAt(p) : [];
     return {
@@ -237,15 +319,16 @@ const VIEWS = {
       sub: placeSub(p),
       close: true,
       html: `
+        ${eventCard(S.event)}
         <div class="actions">
           <button class="btn primary" data-act="directions">Directions</button>
           ${S.stops.length && !inRoute ? `<button class="btn" data-act="add-stop">Add to route</button>` : ''}
           <button class="btn" data-act="share">Share</button>
         </div>
         ${facts.length ? `<ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
-        ${site ? `<a class="row" href="${esc(site)}" target="_blank" rel="noopener"><span class="row-main"><b>Website</b><small>${esc(new URL(site).hostname)}</small></span><span class="row-meta">↗</span></a>` : ''}
         ${p.host ? `<h3>Located in</h3>${row(p.host)}` : ''}
         ${events.length ? `<h3>Events here ${eventsLabel() === 'Today' ? 'today' : ''}</h3>${events.map(e => `<a class="row" href="${esc(e.link)}" target="_blank" rel="noopener"><span class="time">${fmtClock(e.startMin)}</span><span class="row-main"><b>${esc(e.title)}</b><small>${e.room ? `Room ${esc(e.room.replace(/^0+/, ''))}` : 'Details'}</small></span><span class="row-meta">↗</span></a>`).join('')}` : ''}
+        ${floorsHtml(fac)}
         ${inside.length ? `<h3>Inside</h3>${inside.map(x => row(x, CATEGORIES[x.cat].one)).join('')}` : ''}`
     };
   },
@@ -313,7 +396,7 @@ const VIEWS = {
       html += `<button class="row" ${c.place ? `data-act="place" data-id="${esc(c.place.id)}"` : 'disabled'}>
         <span class="time">${fmtClock(c.startMin)}</span>
         <span class="row-main"><b>${esc(c.code)}${c.title ? ` · ${esc(c.title)}` : ''}</b>
-        <small>${c.place ? `${esc(c.place.name)}${c.room ? ` · Room ${esc(c.room)}` : ''}` : `${esc(c.loc)} · not on the map`}</small></span>
+        <small>${c.place ? esc(`${c.place.name}${roomLabel(c.place, c.room)}`) : `${esc(c.loc)} · not on the map`}</small></span>
       </button>`;
       prev = c;
     }
@@ -333,16 +416,38 @@ function renderChips() {
     .map(([k, c]) => `<button data-cat="${k}"><span>${c.icon}</span>${c.label}</button>`).join('');
 }
 
+function eventMarkers(events) {
+  const spots = new Map();
+  const items = events.map(e => {
+    const key = e.coord.map(v => v.toFixed(5)).join(',');
+    const list = spots.get(key) || [];
+    spots.set(key, list);
+    list.push(e);
+    return { e, key, i: list.length - 1 };
+  });
+  return items.map(({ e, key, i }) => {
+    const n = spots.get(key).length;
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    const r = n > 1 ? 14 + n * 2 : 0;
+    return {
+      coord: e.coord, offset: [Math.cos(a) * r, Math.sin(a) * r], className: 'event',
+      html: esc(fmtClock(e.startMin).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p')),
+      label: `${fmtClock(e.startMin)} ${e.title}`, onClick: () => openEvent(e)
+    };
+  });
+}
+
 function syncMarkers() {
   if (!mv) return;
-  if (S.cat) {
+  if (S.view === 'place' && S.place) {
+    const here = campus.events.filter(e => e.place === S.place && e.coord && (S.floor == null || e.roomAt?.page === S.floor));
+    mv.setMarkers(eventMarkers(here));
+  } else if (S.cat) {
     const cat = CATEGORIES[S.cat];
     const list = campus.pois.filter(p => p.cat === S.cat).concat(campus.places.filter(p => p.cats?.includes(S.cat)));
     mv.setMarkers(list.map(p => ({ coord: p.center, html: cat.icon, color: cat.color, label: p.name, onClick: () => openPlace(p) })));
   } else if (S.tab === 'events' && S.view === 'events') {
-    const seen = new Map();
-    for (const e of campus.events) if (e.place) seen.set(e.place, (seen.get(e.place) || 0) + 1);
-    mv.setMarkers([...seen].map(([p, n]) => ({ coord: p.center, html: n > 1 ? String(n) : '★', className: 'event', label: `${n} events at ${p.name}`, onClick: () => openPlace(p) })));
+    mv.setMarkers(eventMarkers(campus.events.filter(e => e.place && e.coord)));
   } else mv.setMarkers([]);
 }
 
@@ -363,8 +468,7 @@ function updateRoute({ fit = true } = {}) {
 }
 
 function directionsTo(place) {
-  mv.select(null);
-  S.place = null;
+  leavePlace();
   S.stops = S.me && S.onCampus ? [ME, place] : [place];
   updateRoute();
   go('route', 'half');
@@ -376,9 +480,8 @@ function addStop(place) {
   if (S.stops.length === 1 && S.pick) S.stops.unshift(place);
   else S.stops.push(place);
   S.pick = false;
-  S.place = null;
+  leavePlace();
   clearSearch();
-  mv.select(null);
   updateRoute();
   go('route', 'half');
 }
@@ -461,6 +564,9 @@ async function share(place) {
 
 const ACTIONS = {
   place: el => { const p = campus.byId.get(el.dataset.id); if (!p) return; if (S.pick) addStop(p); else openPlace(p); },
+  event: el => { const e = campus.events[+el.dataset.id]; if (e) openEvent(e); },
+  floor: el => showFloor(+el.dataset.page),
+  'floor-off': () => { S.floor = null; S.room = null; mv.setIndoor(null); mv.focus(S.place.center); render(); syncMarkers(); },
   link: el => { if (/^https?:\/\//.test(el.dataset.href)) window.open(el.dataset.href, '_blank', 'noopener'); },
   tab: el => setTab(el.dataset.tab),
   directions: () => directionsTo(S.place),
@@ -507,8 +613,7 @@ $('#chips').addEventListener('click', e => {
   if (!b) return;
   if (S.cat === b.dataset.cat) return clearCategory();
   S.cat = b.dataset.cat;
-  S.place = null;
-  mv.select(null);
+  leavePlace();
   go('category', 'half');
   syncMarkers();
   mv.home();
@@ -533,7 +638,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     });
     const send = () => reg.active.postMessage({
       type: 'warm',
-      urls: performance.getEntriesByType('resource').map(r => r.name).concat(location.href.split('#')[0]),
+      urls: performance.getEntriesByType('resource').map(r => r.name).concat(location.href.split('#')[0], campus?.fileUrls || []),
       bounds: campus?.manifest.bounds
     });
     if (campus) send(); else window.addEventListener('campus-ready', send, { once: true });
