@@ -1,6 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { CATEGORIES } from './categories.js';
+import { decodePng, encodePng, stretchTerrarium } from './dem.js';
 
 const BASEMAPS = {
   light: 'https://tiles.openfreemap.org/styles/positron',
@@ -13,24 +14,12 @@ let demBand = null;
 maplibregl.addProtocol('campusdem', async (params, abort) => {
   const res = await fetch(params.url.replace('campusdem://', 'https://'), { signal: abort.signal });
   if (!res.ok) throw new Error(`DEM ${res.status}`);
-  const bitmap = await createImageBitmap(await res.blob());
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(bitmap, 0, 0);
-  if (demBand) {
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const px = img.data;
-    const { base, top, factor } = demBand;
-    for (let i = 0; i < px.length; i += 4) {
-      const h = px[i] * 256 + px[i + 1] + px[i + 2] / 256 - 32768;
-      const v = h + (factor - 1) * Math.min(Math.max(h - base, 0), top - base) + 32768;
-      px[i] = Math.floor(v / 256);
-      px[i + 1] = Math.floor(v) % 256;
-      px[i + 2] = Math.round((v - Math.floor(v)) * 256) % 256;
-    }
-    ctx.putImageData(img, 0, 0);
-  }
-  return { data: await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer() };
+  const data = await res.arrayBuffer();
+  if (!demBand) return { data };
+  const img = await decodePng(data);
+  if (!img) return { data };
+  stretchTerrarium(img.data, demBand);
+  return { data: await encodePng(img) };
 });
 const TERRAIN = { source: 'dem', exaggeration: 1 };
 const GREEN = ['lawn', 'field'];
