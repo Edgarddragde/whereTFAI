@@ -33,12 +33,15 @@ maplibregl.addProtocol('campusdem', async (params, abort) => {
   return { data: await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer() };
 });
 const TERRAIN = { source: 'dem', exaggeration: 1 };
+const GREEN = ['lawn', 'field'];
 
 const PALETTE = {
   light: { bg: '#eef0ec', named: '#d8cfbf', other: '#e7e3da', path: '#b9b3a6', label: '#3b3a36', halo: '#ffffff', route: '#1a73e8', routeCase: '#ffffff', floor: '#fbfaf7', wall: '#4a4741',
-    lawn: '#b7dca0', field: '#9fd18a', court: '#e6d3ad', stadium: '#e4ded2', track: '#d4aa80', water: '#a6d0f2', pool: '#7fc2f0', groundEdge: '#ffffff' },
+    lawn: '#b7dca0', field: '#9fd18a', court: '#e6d3ad', stadium: '#e4ded2', track: '#d4aa80', water: '#a6d0f2', pool: '#7fc2f0', groundEdge: '#ffffff',
+    green: '#3f9b4a' },
   dark:  { bg: '#14171c', named: '#465368', other: '#2c3441', path: '#566070', label: '#e6e9ee', halo: '#12151a', route: '#5aa2ff', routeCase: '#0d1117', floor: '#222834', wall: '#c9d1dc',
-    lawn: '#2e5732', field: '#336a3a', court: '#6e5d43', stadium: '#3a3832', track: '#7d5e40', water: '#234f75', pool: '#2b6aa0', groundEdge: '#14171c' }
+    lawn: '#2e5732', field: '#336a3a', court: '#6e5d43', stadium: '#3a3832', track: '#7d5e40', water: '#234f75', pool: '#2b6aa0', groundEdge: '#14171c',
+    green: '#5cc26a' }
 };
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
@@ -113,8 +116,16 @@ export async function createMapView({ container, campus, onSelect, onDeselect, t
           filter: ['==', ['geometry-type'], 'Polygon'],
           paint: {
             'fill-color': ['match', ['get', 'kind'], 'lawn', c.lawn, 'field', c.field, 'stadium', c.stadium, 'court', c.court, 'track', c.track, 'water', c.water, 'pool', c.pool, c.lawn],
-            'fill-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.9]
+            'fill-opacity': ['case',
+              ['in', ['get', 'kind'], ['literal', GREEN]], ['case', ['boolean', ['feature-state', 'selected'], false], 0.25, 0],
+              ['boolean', ['feature-state', 'selected'], false], 1, 0.9]
           }
+        },
+        {
+          id: 'grounds-green-edge', type: 'line', source: 'grounds',
+          filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['in', ['get', 'kind'], ['literal', GREEN]]],
+          layout: { 'line-join': 'round' },
+          paint: { 'line-color': c.green, 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 18, 2], 'line-opacity': 0.9 }
         },
         {
           id: 'grounds-edge', type: 'line', source: 'grounds', minzoom: 16,
