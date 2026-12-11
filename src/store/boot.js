@@ -80,7 +80,7 @@ const markers = computed(() => {
   if (S.cat) {
     const cat = CATEGORIES[S.cat];
     const list = campus.pois.filter(p => p.cat === S.cat).concat(campus.places.filter(p => p.cats?.includes(S.cat)));
-    return list.map(p => ({ coord: p.center, html: cat.icon, color: cat.color, label: p.name, onClick: () => openPlace(p) }));
+    return list.map(p => ({ coord: p.center, icon: cat.icon, color: cat.color, label: p.name, onClick: () => openPlace(p) }));
   }
   if (S.tab === 'events' && S.view === 'events') return eventMarkers(currentEvents().filter(e => e.place && e.coord));
   return [];

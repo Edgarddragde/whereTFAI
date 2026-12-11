@@ -31,7 +31,6 @@ body {
 button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; }
 h2, h3, p, ul, ol { margin: 0; padding: 0; }
-svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 #app { position: fixed; inset: 0; }
 #app:not(.ready) :is(#top, #fabs, #tabs) { pointer-events: none; opacity: 0.6; }
@@ -39,7 +38,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 h3:first-child { margin-top: 4px; }
-.link { color: var(--accent); font-weight: 600; font-size: 13px; text-transform: none; letter-spacing: 0; padding: 6px 0 6px 12px; }
+.link { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-weight: 600; font-size: 13px; text-transform: none; letter-spacing: 0; padding: 6px 0 6px 12px; }
 .empty, .hint { color: var(--muted); padding: 8px 0 12px; }
 
 .row {
@@ -51,7 +50,7 @@ h3:first-child { margin-top: 4px; }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .row-main b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-main small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-meta { flex: none; color: var(--muted); font-size: 13px; }
+.row-meta { flex: none; display: flex; align-items: center; color: var(--muted); font-size: 13px; }
 .badge {
   flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
   font-size: 13px; font-weight: 700; color: var(--c, var(--accent));
@@ -72,13 +71,15 @@ h3:first-child { margin-top: 4px; }
   width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; line-height: 1;
   background: #fff; border: 2px solid var(--c, var(--accent)); box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35); cursor: pointer;
 }
+.mk svg { color: var(--c, var(--accent)); }
 .mk.event { background: #7c3aed; border-color: #fff; color: #fff; font-weight: 700; width: auto; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 11px; font-size: 11px; white-space: nowrap; }
 .mk.event.live { background: #16a34a; box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35), 0 1px 5px rgba(0, 0, 0, 0.35); }
 .pin {
   width: 40px; height: 40px; border-radius: 50% 50% 50% 0; transform-origin: bottom; rotate: -45deg;
   background: var(--c); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-  display: grid; place-items: center; font-size: 18px;
+  display: grid; place-items: center; color: #fff;
 }
+.pin svg { rotate: 45deg; }
 .stop-mk {
   width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; border: 2px solid #fff;
   display: grid; place-items: center; font: 700 12px system-ui, sans-serif; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);

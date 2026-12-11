@@ -11,7 +11,7 @@ const dist = computed(() => distFromMe(props.place));
 
 <template>
   <button class="row" @click="pickPlace(place)">
-    <span class="badge" :class="badge.cls" :style="{ '--c': badge.color }">{{ badge.icon }}</span>
+    <span class="badge" :class="badge.cls" :style="{ '--c': badge.color }"><component :is="badge.icon" v-if="badge.icon" :size="20" />{{ badge.text }}</span>
     <span class="row-main"><b>{{ place.name }}</b><small>{{ detail || placeSub(place) }}</small></span>
     <span v-if="dist != null" class="row-meta">{{ walkMinutes(dist) }} min</span>
   </button>

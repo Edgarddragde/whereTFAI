@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { ArrowDown } from '@lucide/vue';
 import SheetPanel from '../SheetPanel.vue';
 import { S, campus, DAY_LABELS, DAY_ORDER } from '../../store/state.js';
 import { openClass } from '../../store/navigation.js';
@@ -17,7 +18,7 @@ const items = computed(() => today.value.map((c, i) => {
     const leg = campus.graph.route(campus.target(prev.place), campus.target(c.place));
     if (leg) {
       const gap = c.startMin - prev.endMin, need = walkMinutes(leg.dist);
-      walk = { tight: need > gap, text: `↓ ${need} min walk · ${fmtDist(leg.dist)}${need > gap ? ` · only ${Math.max(gap, 0)} min between classes` : ''}` };
+      walk = { tight: need > gap, text: `${need} min walk · ${fmtDist(leg.dist)}${need > gap ? ` · only ${Math.max(gap, 0)} min between classes` : ''}` };
     }
   }
   const where = c.place ? `${c.place.name}${roomLabel(c.place, c.room)}` : `${c.loc} · not on the map`;
@@ -46,7 +47,7 @@ async function onFile(ev) {
       <button v-for="d in days" :key="d" :class="{ on: d === S.day }" @click="S.day = d">{{ DAY_LABELS[d] }}</button>
     </div>
     <template v-for="({ c, walk, where }, i) in items" :key="i">
-      <div v-if="walk" class="walk" :class="{ tight: walk.tight }">{{ walk.text }}</div>
+      <div v-if="walk" class="walk" :class="{ tight: walk.tight }"><ArrowDown :size="14" />{{ walk.text }}</div>
       <button class="row" :disabled="!c.place" @click="openClass(c)">
         <span class="time">{{ fmtClock(c.startMin) }}</span>
         <span class="row-main"><b>{{ c.code }}{{ c.title ? ` · ${c.title}` : '' }}</b><small>{{ where }}</small></span>
@@ -63,6 +64,6 @@ async function onFile(ev) {
 .days { display: flex; gap: 6px; margin: 2px 0 8px; }
 .days button { flex: 1; height: 38px; border-radius: 19px; background: var(--bg-2); font-weight: 600; font-size: 14px; }
 .days button.on { background: var(--accent); color: #fff; }
-.walk { padding: 6px 0 6px 78px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
+.walk { display: flex; align-items: center; gap: 4px; padding: 6px 0 6px 78px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
 .walk.tight { color: var(--danger); font-weight: 600; }
 </style>

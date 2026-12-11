@@ -121,10 +121,16 @@ export async function loadCampus(id) {
     let hit = places.find(p => p.search === q);
     if (hit) return hit;
     if (q.length > 4) {
-      hit = places.filter(p => p.search.includes(q) || (p.search.length >= 10 && q.includes(p.search)))
+      hit = places.filter(p => p.search.includes(q))
+        .sort((a, b) => b.number?.endsWith('-0') - a.number?.endsWith('-0') || a.search.length - b.search.length)[0];
+      if (hit) return hit;
+      hit = places.filter(p => p.search.length >= 10 && q.includes(p.search))
         .sort((a, b) => b.search.length - a.search.length)[0];
       if (hit) return hit;
     }
+    hit = places.filter(p => p.kind === 'ground' && norm(p.name).length > 4 && q.includes(norm(p.name)))
+      .sort((a, b) => b.name.length - a.name.length)[0];
+    if (hit) return hit;
     for (const [alias, num] of aliases) if (q.includes(alias) && byBldg.has(num)) return byBldg.get(num);
     return null;
   }
@@ -179,8 +185,24 @@ export async function loadCampus(id) {
     return scored.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).slice(0, limit).map(x => x[1]);
   }
 
+  function findByNumberText(text) {
+    const m = String(text || '').match(/\b(?:bldg|building|bld)\.?\s*(\d{1,3})\s*-?\s*([a-z])?\b/i);
+    if (!m) return null;
+    if (!m[2]) return byBldg.get(String(+m[1])) || null;
+    const number = `${m[1].padStart(3, '0')}-${m[2].toUpperCase()}`;
+    return places.find(p => p.number === number) || null;
+  }
+
+  function eventPlace(e) {
+    if (e.online) return null;
+    const named = findByName(e.building_name);
+    const numbered = e.bldg ? byBldg.get(String(+e.bldg)) : findByNumberText(e.building_name);
+    if (numbered && named?.bldg !== numbered.bldg) return numbered;
+    return named || numbered || null;
+  }
+
   const events = (eventFile?.events || []).map((e, i) => {
-    const place = e.online ? null : (findByName(e.building_name) || (e.bldg && byBldg.get(e.bldg)) || null);
+    const place = eventPlace(e);
     const [h, m] = (e.start || '0:0').split(':').map(Number);
     const startMin = h * 60 + m;
     const [eh, em] = (e.end || '').split(':').map(Number);

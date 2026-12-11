@@ -15,7 +15,7 @@ const chips = computed(() => {
 <template>
   <div id="chips" role="toolbar" aria-label="Categories">
     <button v-for="[key, c] in chips" :key="key" :class="{ on: S.cat === key }" @click="toggleCategory(key)">
-      <span>{{ c.icon }}</span>{{ c.label }}
+      <component :is="c.icon" :size="16" />{{ c.label }}
     </button>
   </div>
 </template>

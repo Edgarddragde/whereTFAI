@@ -35,7 +35,7 @@ The rule: **`lib/` knows nothing about Vue or the UI, `store/` knows nothing abo
 | `mapview.js` | The MapLibre map: style, 3D buildings, labels, markers, route line, camera |
 | `graph.js` | Walking graph built from path lines, shortest path (Dijkstra with a binary heap) |
 | `ics.js` | Reads `.ics` calendar files into a list of class meetings |
-| `categories.js` | Category list: label, icon, colour |
+| `categories.js` | Category list: label, Lucide icon, colour |
 | `geo.js` | Distance, centroid, point-in-polygon, formatting |
 
 ### `src/store`
@@ -202,3 +202,7 @@ To test: `pnpm build && pnpm preview`, load the page, wait a few seconds, then i
 Chrome DevTools device toolbar at 390x844 covers most of it. Use the Sensors panel to set a location on campus, for example latitude 35.3005, longitude -120.6625.
 
 Flows worth checking after a change: search then open a place, show a floor and go back to 3D, directions with and without location, a category chip, the sample schedule, the events tab, opening an event that has a room.
+
+## Icons
+
+All icons come from [Lucide](https://lucide.dev/guide/packages/lucide-vue) through `@lucide/vue`; the app has no emoji and no hand-drawn SVGs. In a template, import the icon and use it as a component: `<X :size="18" />`. Icons kept in data (`CATEGORIES`, `GROUNDS` and the sport icons in `display.js`, the place facts in `PlaceView.vue`) are wrapped in `markRaw` and drawn with `<component :is="icon" />`. Map markers are plain DOM elements, so `mapview.js` draws a marker's `icon` with Vue's `render(h(icon, { size }), el)`; a marker without `icon` uses `html`. Pick icons at [lucide.dev/icons](https://lucide.dev/icons) and import them by their PascalCase name.

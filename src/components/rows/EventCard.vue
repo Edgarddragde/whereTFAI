@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { ArrowUpRight } from '@lucide/vue';
 import { isLink } from '../../store/display.js';
 import { fmtClock } from '../../lib/geo.js';
 
@@ -17,7 +18,7 @@ const where = computed(() => {
   <div class="event-card">
     <span class="time">{{ fmtClock(event.startMin) }}</span>
     <span class="row-main"><b>{{ event.title }}</b><small>{{ where }}</small></span>
-    <a v-if="isLink(event.link)" class="link" :href="event.link" target="_blank" rel="noopener">Details ↗</a>
+    <a v-if="isLink(event.link)" class="link" :href="event.link" target="_blank" rel="noopener">Details <ArrowUpRight :size="14" /></a>
   </div>
 </template>
 

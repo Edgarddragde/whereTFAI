@@ -1,4 +1,5 @@
 <script setup>
+import { X, Search } from '@lucide/vue';
 import { ref, computed, onMounted } from 'vue';
 import { S, campus, ui } from '../store/state.js';
 import { searchFocused, searchTyped, searchSubmit, focusSearch } from '../store/navigation.js';
@@ -16,13 +17,13 @@ function clear() {
 
 <template>
   <form id="search-form" role="search" autocomplete="off" @submit.prevent="searchSubmit">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+    <Search :size="20" />
     <input
       id="search" ref="input" v-model="S.query" type="search" enterkeyhint="search"
       :placeholder="placeholder" aria-label="Search buildings and places"
       @focus="searchFocused" @input="searchTyped"
     />
-    <button v-if="S.query" id="search-clear" type="button" aria-label="Clear search" @click="clear">✕</button>
+    <button v-if="S.query" id="search-clear" type="button" aria-label="Clear search" @click="clear"><X :size="18" /></button>
   </form>
 </template>
 
@@ -38,5 +39,5 @@ function clear() {
   -webkit-appearance: none; appearance: none;
 }
 #search::-webkit-search-cancel-button { display: none; }
-#search-clear { width: 32px; height: 32px; color: var(--muted); }
+#search-clear { width: 32px; height: 32px; color: var(--muted); display: grid; place-items: center; }
 </style>

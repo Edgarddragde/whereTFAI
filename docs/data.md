@@ -187,7 +187,7 @@ How the app uses it (`src/lib/campus.js`):
 
 `end` is the local end time; an event that runs past midnight ends at `23:59`. Without `end`, the app assumes one hour.
 
-Events are matched to a building by name first, then by `bldg`. Unmatched events still show in the list and open their link.
+Events are placed by `eventPlace` in `src/lib/campus.js`. The building number (`bldg`, or a `Bldg 27` / `Building 172-H` written in the location text) wins over the name, because names in the feed often differ from the map (`Bonderson Engineering Project Center` is `Bonderson Projects Center`, and a name match would pick the building called `Engineering`). The name match is only kept when it lands on the same building number, so it can pick a wing such as `021-A`. A number with a letter only matches that exact wing; `172-H` is not on the map, so those events stay in the list only. Name matching prefers a place whose name contains the event's text (main building first, then the shortest name) before a place whose whole name appears in the event's text. A location that contains the name of a named lawn, field or other ground is placed on that ground, so club booths listed as `Walter F. Dexter Lawn Booth/Table/Board 01` land on Dexter Lawn (`findByName` in `src/lib/campus.js`). Unmatched events still show in the list and open their link.
 
 ## Scripts
 

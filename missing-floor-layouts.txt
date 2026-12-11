@@ -1,0 +1,376 @@
+whereTFAI: buildings missing room layouts (Cal Poly)
+Generated 2026-12-11 from public/campuses/calpoly/rooms.json and indoor/, using the same checks the app uses (floor drawn only if it has a map placement, at least 30 walls, and lines up with the building).
+Format: building number  name
+
+1. NO LAYOUT AT ALL: no floor plan exists (51)
+No entry or no plan pages in rooms.json.
+------------------------------------------------------------
+004-A  Aero Hanger  (2 floors)
+004-C  Public Safety Lab  (1 floor)
+004-D  Aero Jet Engine Test Facility  (1 floor)
+004-E  Aero Hazardous Material Storage  (1 floor)
+004-R  Aero Storage  (1 floor)
+018-B  Dairy Science Physiology Lab  (1 floor)
+018-C  Dairy Science Artificial Insemination Lab  (1 floor)
+018-E  Dairy Science Bull Barn  (1 floor)
+018-F  Dairy Science Judging Pavilion  (1 floor)
+018-G  Dairy Science Cow Shelter  (1 floor)
+018-H  Dairy Science Hospital Barn  (1 floor)
+018-J  Dairy Science Freestall A  (1 floor)
+018-K  Dairy Science Freestall B  (1 floor)
+018-O  Dairy Science Methane Power Plant
+019-A  Pavilion  (1 floor)
+019-A  Comerford Pavilion  (1 floor)
+021-A  Engineering West Addition  (2 floors)
+021-A  Engineering West: City and Regional Planning  (2 floors)
+026-A  Printing Press  (1 floor)
+032-A  Equine Center Pavilion  (1 floor)
+032-C  Equine Center Breeding Barn  (1 floor)
+032-J  Equine Center Mare Barn  (1 floor)
+042-C  Mott Track Equipment Storage  (1 floor)
+042-P  I-Field Tuff Shed  (1 floor)
+045-M  Hay Storage Barn  (1 floor)
+045-M  Band Storage Modular  (1 floor)
+045-T  Theater and Dance Modular Lab  (1 floor)
+048-B  EHS Lath House  (1 floor)
+048-D  EHS Tractor Barn  (1 floor)
+048-E  EHS Garcia Barn  (1 floor)
+048-F  EHS Solar Greenhouse  (1 floor)
+048-I  EHS Shade House  (1 floor)
+048-J  EHS Lath House (AL)  (1 floor)
+048-K  EHS Greenhouse  (1 floor)
+048-K  48L0 EHS Greenhouse  (1 floor)
+048-M  EHS Pesticide Storage  (1 floor)
+048-N  EHS Bug House  (1 floor)
+048-Q  EHS Environmental Horticultural Science D&P  (1 floor)
+051-0  University House  (3 floors)
+051-B  Cal Poly University Store  (1 floor)
+052-B  Cal Poly Observatory  (1 floor)
+057-A  Veterinary Hospital Annex  (1 floor)
+057-B  Veterinary Hospital Post Mortem Area  (1 floor)
+057-C  Veterinary Hospital Residence Trailer (M020)  (1 floor)
+060-0  Crandall Gymnasium  (2 floors)
+076-0  Old Power House  (1 floor)
+095-A  Hoop House  (1 floor)
+095-G  Polyponic Greenhouse  (1 floor)
+136-H  Maintenance and Storage  (1 floor)
+161-A  Sports Complex Softball Stadium, Lockers  (1 floor)
+161-C  Batting Cages 161 North
+
+2. NO LAYOUT AT ALL: plans exist but none can be drawn (38)
+Every floor fails; the reason is listed per floor.
+------------------------------------------------------------
+007-0  Advanced Technologies Laboratory
+    - Floor 1: plan could not be placed on the map
+
+007-0  Dairy Products Technology Center
+    - Floor 1: plan could not be placed on the map
+
+009-0  Farm Shop
+    - Main Building: plan could not be placed on the map
+    - Storage Buildings 9B & 9C: plan could not be placed on the map
+
+016-A  Herdsman Hall
+    - Floor 1: plan could not be placed on the map
+    - Floor 1: plan could not be placed on the map
+
+019-0  Vista Grande Dining Complex
+    - Page 1: scanned PDF, no drawing to extract
+    - Page 2: scanned PDF, no drawing to extract
+    - Page 3: scanned PDF, no drawing to extract
+
+020-0  Engineering East
+    - Page 1: scanned PDF, no drawing to extract
+    - Floors 1&2 - Building 20-A: plan could not be placed on the map
+
+024-A  Food Processing/Cal Poly Meats
+    - Floor 1: plan could not be placed on the map
+
+041-A  Brown Engineering
+    - Floor 1: plan could not be placed on the map
+    - Floor 2: plan could not be placed on the map
+
+042-0  Robert E. Mott Physical Education
+    - Floor 1: scanned PDF, no drawing to extract
+    - Other Floors: plan could not be placed on the map
+
+046-T  Natatorium Faculty Office
+    - Multiple: plan could not be placed on the map
+
+048-0  Environmental Horitcultural Science
+    - 048-0 Main Bldg: plan does not line up with the building outline
+    - 048-A EHS Residence: plan does not line up with the building outline
+    - 048-0 Bldgs M & N: plan does not line up with the building outline
+    - 048-Q EHS D&P: plan does not line up with the building outline
+    - Bldgs FHJKIL: plan does not line up with the building outline
+    - 048-0 Bldgs BDE: plan does not line up with the building outline
+
+050-J  Mount Bishop Warehouse
+    - E-Surplus: plan could not be placed on the map
+    - Rose Float & Storage: plan could not be placed on the map
+
+050-K  Comunications Services Storage
+    - E-Surplus: plan could not be placed on the map
+    - Rose Float & Storage: plan could not be placed on the map
+
+050-L  Rose Float Lab
+    - E-Surplus: plan could not be placed on the map
+    - Rose Float & Storage: plan could not be placed on the map
+
+055-A  Building 072 Offices
+    - Page 1: plan could not be placed on the map
+
+070-A  Facility Services/Receiving Warehouse
+    - Floor 1: scanned PDF, no drawing to extract
+    - Floor 2: plan could not be placed on the map
+    - 70A and 70B: plan could not be placed on the map
+    - 70D C- F: plan could not be placed on the map
+
+072-0  Temporary Plant Conservatory
+    - Floor 1: plan could not be placed on the map
+
+072-0  Cal Poly Plant Conservatory
+    - Floor 1: plan could not be placed on the map
+
+080-D  Emergency Operations Center
+    - Floor 1: plan could not be placed on the map
+
+113-A  Tower 0
+    - Floor 1-Towers 0-2+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 3-5: plan could not be placed on the map
+    - Floor 2-Towers 0-2 + Lounge: plan could not be placed on the map
+    - Page 4: scanned PDF, no drawing to extract
+    - Floor 2-Towers 3-5: plan could not be placed on the map
+    - Floor 3-Towers 0-2: plan could not be placed on the map
+    - Floor 3-Towers 3-5: plan could not be placed on the map
+
+113-B  Tower 1
+    - Floor 1-Towers 0-2+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 3-5: plan could not be placed on the map
+    - Floor 2-Towers 0-2 + Lounge: plan could not be placed on the map
+    - Page 4: scanned PDF, no drawing to extract
+    - Floor 2-Towers 3-5: plan could not be placed on the map
+    - Floor 3-Towers 0-2: plan could not be placed on the map
+    - Floor 3-Towers 3-5: plan could not be placed on the map
+
+113-C  Tower 2
+    - Floor 1-Towers 0-2+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 3-5: plan could not be placed on the map
+    - Floor 2-Towers 0-2 + Lounge: plan could not be placed on the map
+    - Page 4: scanned PDF, no drawing to extract
+    - Floor 2-Towers 3-5: plan could not be placed on the map
+    - Floor 3-Towers 0-2: plan could not be placed on the map
+    - Floor 3-Towers 3-5: plan could not be placed on the map
+
+113-D  Tower 3
+    - Floor 1-Towers 0-2+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 3-5: plan could not be placed on the map
+    - Floor 2-Towers 0-2 + Lounge: plan could not be placed on the map
+    - Page 4: scanned PDF, no drawing to extract
+    - Floor 2-Towers 3-5: plan could not be placed on the map
+    - Floor 3-Towers 0-2: plan could not be placed on the map
+    - Floor 3-Towers 3-5: plan could not be placed on the map
+
+113-E  Tower 4
+    - Floor 1-Towers 0-2+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 3-5: plan could not be placed on the map
+    - Floor 2-Towers 0-2 + Lounge: plan could not be placed on the map
+    - Page 4: scanned PDF, no drawing to extract
+    - Floor 2-Towers 3-5: plan could not be placed on the map
+    - Floor 3-Towers 0-2: plan could not be placed on the map
+    - Floor 3-Towers 3-5: plan could not be placed on the map
+
+113-F  Tower 5
+    - Floor 1-Towers 0-2+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 3-5: plan could not be placed on the map
+    - Floor 2-Towers 0-2 + Lounge: plan could not be placed on the map
+    - Page 4: scanned PDF, no drawing to extract
+    - Floor 2-Towers 3-5: plan could not be placed on the map
+    - Floor 3-Towers 0-2: plan could not be placed on the map
+    - Floor 3-Towers 3-5: plan could not be placed on the map
+
+114-G  Tower 6
+    - Floor 1-Towers 0-6+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 0 4-9: plan could not be placed on the map
+    - Floor 2-Towers 0-6+L: plan could not be placed on the map
+    - Floor 2-Towers 0 4-9: plan could not be placed on the map
+    - Floor 3-Towers 0-6+L: plan could not be placed on the map
+    - Floor 3-Towers 0 4-9: plan could not be placed on the map
+
+114-H  Tower 7
+    - Floor 1-Towers 0-6+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 0 4-9: plan could not be placed on the map
+    - Floor 2-Towers 0-6+L: plan could not be placed on the map
+    - Floor 2-Towers 0 4-9: plan could not be placed on the map
+    - Floor 3-Towers 0-6+L: plan could not be placed on the map
+    - Floor 3-Towers 0 4-9: plan could not be placed on the map
+
+114-J  Tower 8
+    - Floor 1-Towers 0-6+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 0 4-9: plan could not be placed on the map
+    - Floor 2-Towers 0-6+L: plan could not be placed on the map
+    - Floor 2-Towers 0 4-9: plan could not be placed on the map
+    - Floor 3-Towers 0-6+L: plan could not be placed on the map
+    - Floor 3-Towers 0 4-9: plan could not be placed on the map
+
+114-K  Tower 9
+    - Floor 1-Towers 0-6+Lounge: plan could not be placed on the map
+    - Floor 1-Towers 0 4-9: plan could not be placed on the map
+    - Floor 2-Towers 0-6+L: plan could not be placed on the map
+    - Floor 2-Towers 0 4-9: plan could not be placed on the map
+    - Floor 3-Towers 0-6+L: plan could not be placed on the map
+    - Floor 3-Towers 0 4-9: plan could not be placed on the map
+
+124-0  Transportation Services
+    - Floor 1: plan does not line up with the building outline
+    - Floor 2 and Basement: plan does not line up with the building outline
+
+131-0  Grand Avenue Parking Structure
+    - Floor 1: plan does not line up with the building outline
+    - Floor 2: plan does not line up with the building outline
+    - Floor 3: plan does not line up with the building outline
+    - Floor 4: plan does not line up with the building outline
+    - Floor 5: plan does not line up with the building outline
+
+156-0  E&J Gallo Building
+    - Page 1: scanned PDF, no drawing to extract
+
+160-B  Baseball Stadium, Team Room
+    - 160-B: plan could not be placed on the map
+    - 160-C&F: plan could not be placed on the map
+    - Page 3: scanned PDF, no drawing to extract
+    - 161-A: plan could not be placed on the map
+    - 162-D & E: plan could not be placed on the map
+    - 163-H_I&J: plan could not be placed on the map
+
+160-D  Batting Cages 160 North
+    - 160-B: plan could not be placed on the map
+    - 160-C&F: plan could not be placed on the map
+    - Page 3: scanned PDF, no drawing to extract
+    - 161-A: plan could not be placed on the map
+    - 162-D & E: plan could not be placed on the map
+    - 163-H_I&J: plan could not be placed on the map
+
+160-F  Sport Complex Maintenance Building
+    - 160-B: plan could not be placed on the map
+    - 160-C&F: plan could not be placed on the map
+    - Page 3: scanned PDF, no drawing to extract
+    - 161-A: plan could not be placed on the map
+    - 162-D & E: plan could not be placed on the map
+    - 163-H_I&J: plan could not be placed on the map
+
+170-B  Cabrillo
+    - Level 0: plan could not be placed on the map
+    - Level 1: plan could not be placed on the map
+    - Level 2: plan could not be placed on the map
+    - Level 3: plan could not be placed on the map
+    - Level 4: plan could not be placed on the map
+    - Level 5: plan could not be placed on the map
+    - Level 6: plan could not be placed on the map
+    - Level 7: plan could not be placed on the map
+
+171-A  171A
+    - Poly Canyon Village: plan does not line up with the building outline
+    - Floor 1: plan does not line up with the building outline
+    - Floor 2: plan does not line up with the building outline
+    - Floor 3: plan does not line up with the building outline
+    - Floor 4: plan does not line up with the building outline
+
+187-0  Materials Demonstration Lab
+    - Flr 1 and Mez: plan does not line up with the building outline
+
+3. SOME FLOORS MISSING (21)
+At least one floor draws; these floors do not.
+------------------------------------------------------------
+001-0  Administration  (4 of 5 plans drawn)
+    - Floor 3: scanned PDF, no drawing to extract
+
+002-0  Cotchett Education Building  (2 of 3 plans drawn)
+    - Floor 1: scanned PDF, no drawing to extract
+
+003-0  Orfalea College Of Business Building  (3 of 4 plans drawn)
+    - Page 4: scanned PDF, no drawing to extract
+
+005-0  Architecture and Environmental Design  (3 of 4 plans drawn)
+    - Floor 2: plan could not be placed on the map
+
+011-0  Agricultural Sciences  (2 of 3 plans drawn)
+    - Floor 1: scanned PDF, no drawing to extract
+
+014-0  Frank E. Pilling Building  (2 of 3 plans drawn)
+    - Floor 1: scanned PDF, no drawing to extract
+
+017-0  Crop Science Building  (1 of 4 plans drawn)
+    - Crops Lab 17J: plan could not be placed on the map
+    - Orchard House 17R: too few walls extracted (4, need 30)
+    - West Field Storage: too few walls extracted (14, need 30)
+
+018-0  Dairy Science  (3 of 5 plans drawn)
+    - Floor 1: plan could not be placed on the map
+    - Page 5: too few walls extracted (8, need 30)
+
+021-0  Engineering West: Architectural Engineering  (4 of 5 plans drawn)
+    - Floor 1: plan could not be placed on the map
+
+026-0  Graphic Arts  (2 of 4 plans drawn)
+    - Floor 2: scanned PDF, no drawing to extract
+    - Mustang Press Building 26-A: too few walls extracted (27, need 30)
+
+032-0  Cal Poly Equine Center  (2 of 4 plans drawn)
+    - 032-H Hay Barn: plan could not be placed on the map
+    - 032J Mare Barn: too few walls extracted (4, need 30)
+
+047-0  Faculty Offices North  (2 of 3 plans drawn)
+    - Level 3: plan could not be placed on the map
+
+048-0  Horticulture Dorm  (1 of 6 plans drawn)
+    - 048-0 Main Bldg: plan could not be placed on the map
+    - 048-0 Bldgs M & N: plan could not be placed on the map
+    - 048-Q EHS D&P: plan could not be placed on the map
+    - Bldgs FHJKIL: plan could not be placed on the map
+    - 048-0 Bldgs BDE: plan could not be placed on the map
+
+065-0  Julian A. McPhee University Union  (3 of 5 plans drawn)
+    - Book Store Mezzanine: plan could not be placed on the map
+    - Floor 2: plan could not be placed on the map
+
+083-0  Technology Park  (1 of 2 plans drawn)
+    - Page 2: scanned PDF, no drawing to extract
+
+170-A  Morro  (5 of 6 plans drawn)
+    - Floor 7: plan could not be placed on the map
+
+170-C  Hollister  (6 of 7 plans drawn)
+    - Level 3: plan could not be placed on the map
+
+171-B  Buena Vista  (4 of 5 plans drawn)
+    - Poly Canyon Village: plan could not be placed on the map
+
+181-0  William and Linda Frost Center for Research and Innovation  (4 of 5 plans drawn)
+    - Floor 5: plan could not be placed on the map
+
+186-0  Construction Innovations Center  (1 of 5 plans drawn)
+    - Floor 1: plan could not be placed on the map
+    - Floor 2: plan could not be placed on the map
+    - Floor 3: plan could not be placed on the map
+    - Roof: too few walls extracted (18, need 30)
+
+271-0  Village Drive Parking Structure  (4 of 5 plans drawn)
+    - Floor 5: too few walls extracted (28, need 30)
+
+4. FEWER PLANS THAN FLOORS (check by hand) (13)
+The building has more floors than plan pages. One plan may cover two floors, or a floor plan may be missing from the source PDF.
+------------------------------------------------------------
+036-0  University Police  (1 plan for 2 floors: Floor 1)
+040-0  Engineering South  (1 plan for 2 floors: Floor 1 and Mezzanine)
+058-0  Welding  (1 plan for 2 floors: Multiple)
+105-0  Trinity Hall  (2 plans for 3 floors: Floor 1, Floors 2 and 3)
+106-0  Santa Lucia Hall  (2 plans for 3 floors: Floor 1, Floors 2 and 3)
+107-0  Muir Hall  (2 plans for 3 floors: Floor 1, Floors 2 and 3)
+108-0  Sequoia Hall  (2 plans for 3 floors: Floor 1, Floors 2 and 3)
+109-0  Fremont Hall  (2 plans for 3 floors: Floor 1, Floors 2 and 3)
+110-0  Tenaya Hall  (2 plans for 3 floors: Floor 1, Floors 2 and 3)
+115-0  Chase Hall  (1 plan for 2 floors: Basement Floor 1 and Floor 2)
+116-0  Jespersen Hall  (1 plan for 2 floors: Base Floor 1 and Floor 2)
+117-0  Heron Hall  (1 plan for 2 floors: Basement Floor 1 and Floor 2)
+187-0  Materials Demonstration Lab  (1 plan for 2 floors: Flr 1 and Mez)

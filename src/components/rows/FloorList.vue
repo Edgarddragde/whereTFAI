@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { ArrowUpRight } from '@lucide/vue';
 import { S, MIN_WALLS } from '../../store/state.js';
 import { showFloor, hideFloor } from '../../store/navigation.js';
 import { facility } from '../../store/display.js';
@@ -38,7 +39,7 @@ const unsure = computed(() => S.floor != null && fac.value?.levels.find(l => l.p
     </template>
     <a v-if="plan" class="row" :href="plan" target="_blank" rel="noopener">
       <span class="row-main"><b>Floor plan</b><small>Official PDF</small></span>
-      <span class="row-meta">↗</span>
+      <span class="row-meta"><ArrowUpRight :size="16" /></span>
     </a>
   </template>
 </template>
