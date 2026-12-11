@@ -1,5 +1,6 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, markRaw } from 'vue';
+import { Footprints, Building2, Accessibility, Layers, ArrowUpRight } from '@lucide/vue';
 import SheetPanel from '../SheetPanel.vue';
 import PlaceRow from '../rows/PlaceRow.vue';
 import EventTime from '../rows/EventTime.vue';
@@ -19,10 +20,10 @@ const facts = computed(() => {
   const d = distFromMe(p);
   const fac = facility(p);
   const t = p.tags || {};
-  if (d != null) out.push(`🚶 ${walkLabel(d)} · ${fmtDist(d)} away`);
-  if (fac?.floors) out.push(`🏢 ${plural(fac.floors, 'floor')}${fac.year ? ` · opened ${fac.year}` : ''}`);
-  if (t.level != null && p.kind === 'poi') out.push(`Floor ${Number(t.level) + 1 || t.level}`);
-  if (t.wheelchair === 'yes') out.push('♿ Wheelchair accessible');
+  if (d != null) out.push({ icon: markRaw(Footprints), text: `${walkLabel(d)} · ${fmtDist(d)} away` });
+  if (fac?.floors) out.push({ icon: markRaw(Building2), text: `${plural(fac.floors, 'floor')}${fac.year ? ` · opened ${fac.year}` : ''}` });
+  if (t.level != null && p.kind === 'poi') out.push({ icon: markRaw(Layers), text: `Floor ${Number(t.level) + 1 || t.level}` });
+  if (t.wheelchair === 'yes') out.push({ icon: markRaw(Accessibility), text: 'Wheelchair accessible' });
   return out;
 });
 
@@ -42,7 +43,7 @@ const canAdd = computed(() => S.stops.length && !S.stops.includes(p));
     </div>
 
     <ul v-if="facts.length" class="facts">
-      <li v-for="f in facts" :key="f">{{ f }}</li>
+      <li v-for="f in facts" :key="f.text"><component :is="f.icon" :size="18" />{{ f.text }}</li>
     </ul>
 
     <template v-if="p.host">
@@ -55,7 +56,7 @@ const canAdd = computed(() => S.stops.length && !S.stops.includes(p));
       <a v-for="e in events" :key="e.id" class="row" :href="e.link" target="_blank" rel="noopener">
         <EventTime :event="e" />
         <span class="row-main"><b>{{ e.title }}</b><small>{{ e.room ? `Room ${e.room.replace(/^0+/, '')}` : 'Details' }}</small></span>
-        <span class="row-meta">↗</span>
+        <span class="row-meta"><ArrowUpRight :size="16" /></span>
       </a>
     </template>
 
@@ -70,5 +71,6 @@ const canAdd = computed(() => S.stops.length && !S.stops.includes(p));
 
 <style>
 .facts { list-style: none; margin: 4px 0 8px; }
-.facts li { padding: 5px 0; }
+.facts li { padding: 5px 0; display: flex; align-items: center; gap: 10px; }
+.facts svg { flex: none; color: var(--muted); }
 </style>

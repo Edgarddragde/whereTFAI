@@ -1,3 +1,4 @@
+import { h, render } from 'vue';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { CATEGORIES } from './categories.js';
@@ -236,7 +237,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect, t
       const el = document.createElement('div');
       el.className = 'pin';
       el.style.setProperty('--c', CATEGORIES[place.cat].color);
-      el.textContent = CATEGORIES[place.cat].icon;
+      render(h(CATEGORIES[place.cat].icon, { size: 20 }), el);
       pin = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(place.center).addTo(map);
     }
   }
@@ -256,7 +257,7 @@ export async function createMapView({ container, campus, onSelect, onDeselect, t
       const el = document.createElement('button');
       el.className = `mk ${it.className || ''}`;
       if (it.color) el.style.setProperty('--c', it.color);
-      el.innerHTML = it.html;
+      if (it.icon) render(h(it.icon, { size: 16 }), el); else el.innerHTML = it.html;
       if (it.label) el.setAttribute('aria-label', it.label);
       el.addEventListener('click', ev => { ev.stopPropagation(); it.onClick?.(); });
       return new maplibregl.Marker({ element: el, offset: it.offset || [0, 0] }).setLngLat(it.coord).addTo(map);

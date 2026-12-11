@@ -1,21 +1,19 @@
 <script setup>
+import { Map, Star, Calendar } from '@lucide/vue';
 import { S } from '../store/state.js';
 import { setTab } from '../store/navigation.js';
 
 const TABS = [
-  { id: 'explore', label: 'Explore', paths: ['m9 4-6 2.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z', 'M9 4v13.5M15 6.5V20'] },
-  { id: 'events', label: 'Events', paths: ['m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z'] },
-  { id: 'schedule', label: 'Schedule', rect: true, paths: ['M3.5 10h17M8 3v4M16 3v4'] }
+  { id: 'explore', label: 'Explore', icon: Map },
+  { id: 'events', label: 'Events', icon: Star },
+  { id: 'schedule', label: 'Schedule', icon: Calendar }
 ];
 </script>
 
 <template>
   <nav id="tabs" aria-label="Sections">
     <button v-for="t in TABS" :key="t.id" :class="{ on: S.tab === t.id }" @click="setTab(t.id)">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect v-if="t.rect" x="3.5" y="5" width="17" height="15" rx="2.5" />
-        <path v-for="d in t.paths" :key="d" :d="d" />
-      </svg>
+      <component :is="t.icon" :size="22" />
       {{ t.label }}
     </button>
   </nav>

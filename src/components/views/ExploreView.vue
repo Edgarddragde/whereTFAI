@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { ArrowRight, CalendarDays } from '@lucide/vue';
 import SheetPanel from '../SheetPanel.vue';
 import PlaceRow from '../rows/PlaceRow.vue';
 import EventRow from '../rows/EventRow.vue';
@@ -20,7 +21,7 @@ const nearby = computed(() => {
 
 <template>
   <SheetPanel :title="man.name" sub="Tap a building or search to get around">
-    <button v-if="S.stops.length" class="banner" @click="showRoute">Continue your route · {{ plural(S.stops.length, 'stop') }} →</button>
+    <button v-if="S.stops.length" class="banner" @click="showRoute">Continue your route · {{ plural(S.stops.length, 'stop') }} <ArrowRight :size="16" /></button>
 
     <h3>Popular spots</h3>
     <div class="cards">
@@ -42,7 +43,7 @@ const nearby = computed(() => {
 
     <h3>Your day</h3>
     <button class="row" @click="setTab('schedule')">
-      <span class="badge building">🗓</span>
+      <span class="badge building"><CalendarDays :size="20" /></span>
       <span class="row-main">
         <b>{{ S.classes.length ? 'My class schedule' : 'Add your class schedule' }}</b>
         <small>{{ S.classes.length ? `${S.classes.length} classes · see the walk between them` : 'Import a calendar file to map the walk between classes' }}</small>
@@ -60,5 +61,5 @@ const nearby = computed(() => {
 }
 .card b { font-size: 14px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-num { align-self: flex-start; padding: 2px 8px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
-.banner { width: 100%; margin: 2px 0 6px; padding: 12px 14px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; text-align: left; }
+.banner { width: 100%; margin: 2px 0 6px; padding: 12px 14px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; text-align: left; display: flex; align-items: center; gap: 6px; }
 </style>

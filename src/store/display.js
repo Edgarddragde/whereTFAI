@@ -1,18 +1,20 @@
+import { markRaw } from 'vue';
+import { Trees, Goal, Trophy, LandPlot, Footprints, Droplet, WavesLadder, Volleyball, Building2 } from '@lucide/vue';
 import { S, campus } from './state.js';
 import { CATEGORIES } from '../lib/categories.js';
 import { haversine, walkMinutes, fmtClock } from '../lib/geo.js';
 
 export const GROUNDS = {
-  lawn: { label: 'Lawn', icon: '🌳' },
-  field: { label: 'Sports field', icon: '⚽' },
-  stadium: { label: 'Stadium', icon: '🏟' },
-  court: { label: 'Court', icon: '🎾' },
-  track: { label: 'Running track', icon: '🏃' },
-  water: { label: 'Water', icon: '💧' },
-  pool: { label: 'Pool', icon: '🏊' }
+  lawn: { label: 'Lawn', icon: markRaw(Trees) },
+  field: { label: 'Sports field', icon: markRaw(Goal) },
+  stadium: { label: 'Stadium', icon: markRaw(Trophy) },
+  court: { label: 'Court', icon: markRaw(LandPlot) },
+  track: { label: 'Running track', icon: markRaw(Footprints) },
+  water: { label: 'Water', icon: markRaw(Droplet) },
+  pool: { label: 'Pool', icon: markRaw(WavesLadder) }
 };
 
-const SPORT_ICONS = { basketball: '🏀', beachvolleyball: '🏐', volleyball: '🏐', tennis: '🎾' };
+const SPORT_ICONS = { basketball: markRaw(LandPlot), beachvolleyball: markRaw(Volleyball), volleyball: markRaw(Volleyball), tennis: markRaw(LandPlot) };
 
 function sportLabel(p) {
   const sport = (p.sport || '').replace('beachvolleyball', 'beach volleyball');
@@ -36,9 +38,9 @@ export function placeBadge(p) {
   if (p.kind === 'poi') return { cls: 'poi', icon: CATEGORIES[p.cat].icon, color: CATEGORIES[p.cat].color };
   if (p.kind === 'ground') {
     const color = ['water', 'pool'].includes(p.ground) ? '#1c7ed6' : ['court', 'track'].includes(p.ground) ? '#a07b4a' : '#2b8a3e';
-    return { cls: 'poi', icon: SPORT_ICONS[p.sport] || GROUNDS[p.ground]?.icon || '🌳', color };
+    return { cls: 'poi', icon: SPORT_ICONS[p.sport] || GROUNDS[p.ground]?.icon || GROUNDS.lawn.icon, color };
   }
-  return { cls: p.kind, icon: p.bldg || '⌂', color: 'var(--accent)' };
+  return p.bldg ? { cls: p.kind, text: p.bldg, color: 'var(--accent)' } : { cls: p.kind, icon: markRaw(Building2), color: 'var(--accent)' };
 }
 
 export function facility(place) {
