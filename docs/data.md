@@ -187,7 +187,7 @@ How the app uses it (`src/lib/campus.js`):
 
 `end` is the local end time; an event that runs past midnight ends at `23:59`. Without `end`, the app assumes one hour.
 
-Events are matched to a building by name first, then by `bldg`. Unmatched events still show in the list and open their link.
+Events are matched to a building by name first, then by `bldg`. A location that contains the name of a named lawn, field or other ground is placed on that ground, so club booths listed as `Walter F. Dexter Lawn Booth/Table/Board 01` land on Dexter Lawn (`findByName` in `src/lib/campus.js`). Unmatched events still show in the list and open their link.
 
 ## Scripts
 

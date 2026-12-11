@@ -125,6 +125,9 @@ export async function loadCampus(id) {
         .sort((a, b) => b.search.length - a.search.length)[0];
       if (hit) return hit;
     }
+    hit = places.filter(p => p.kind === 'ground' && norm(p.name).length > 4 && q.includes(norm(p.name)))
+      .sort((a, b) => b.name.length - a.name.length)[0];
+    if (hit) return hit;
     for (const [alias, num] of aliases) if (q.includes(alias) && byBldg.has(num)) return byBldg.get(num);
     return null;
   }
