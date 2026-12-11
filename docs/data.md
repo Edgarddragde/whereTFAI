@@ -193,6 +193,15 @@ Events are placed by `eventPlace` in `src/lib/campus.js`. The building number (`
 
 Python 3, standard library only, except `enrich_buildings.py` which needs `pypdf`.
 
+Homebrew's Python refuses `pip install` outside a virtual environment, so install the extra packages into `.venv` (git-ignored) once:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install pymupdf numpy scipy xlrd pypdf
+```
+
+Then run the scripts that need them with `.venv/bin/python`, for example `.venv/bin/python scripts/align_rooms.py --debug /tmp/plans`. A `ModuleNotFoundError: No module named 'pymupdf'` means the script was run with the system `python3`. `align_rooms.py` rewrites `rooms.json` and `indoor/` for the buildings it runs on, even with `--debug`; pass building codes (`001-0`) to limit it.
+
 Run these from the repository root:
 
 | Script | Does |

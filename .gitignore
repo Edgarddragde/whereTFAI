@@ -44,3 +44,4 @@ __pycache__
 
 data/raw/floorplans
 post_events
+.venv
